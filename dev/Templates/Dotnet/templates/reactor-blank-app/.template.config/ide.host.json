@@ -1,5 +1,4 @@
 {
-  "unsupportedHosts": [ { "id": "vs" } ],
   "icon": "icon.png",
   "requiredComponents": [
     {
@@ -21,14 +20,40 @@
       "name": {
         "text": "Microsoft.UI.Reactor version"
       },
+      "isVisible": "false"
+    },
+    {
+      "id": "windowsSdkBuildToolsVersion",
+      "isVisible": "false"
+    },
+    {
+      "id": "windowsSdkBuildToolsWinAppVersion",
+      "isVisible": "false"
+    },
+    {
+      "id": "skipRestore",
+      "isVisible": "false"
+    },
+    {
+      "id": "Packaging",
+      "name": {
+        "text": "Packaging"
+      },
       "isVisible": "true"
     },
     {
-      "id": "windowsAppSdkVersion",
+      "id": "publisherDn",
       "name": {
-        "text": "Windows App SDK version"
+        "text": "Publisher Distinguished Name"
       },
-      "isVisible": "false"
+      "isVisible": "true"
+    },
+    {
+      "id": "publisherDisplay",
+      "name": {
+        "text": "Publisher Display Name"
+      },
+      "isVisible": "true"
     }
   ]
 }
