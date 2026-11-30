@@ -200,16 +200,16 @@ performs the equivalent logic on older systems (aka Polyfill).
 ### 3.5.1. Unpackaged context
 
 Unpackaged applications request an `ApplicationData` object for a specific context (publisher +
-product). This context can be specified in multiple ways:
+product). This object's context is determined in multiple ways:
 
 1. Explicit API Parameter - Call `ApplicationData.GetForUnpackaged(publisher, product)`.
-2. Implicit via Resource in process' Executable - Call `ApplicationData.GetForUnpackaged()` to get context compiled into the process' executable at build-time.
+2. Implicit via Resource in process' Executable - Call `ApplicationData.GetForUnpackaged()` to get context compiled into the process' executable at build-time (set via earlier call to `ApplicationData.SetContextForUnpackaged()`).
 3. Implicit via Set API - Call `ApplicationData.GetForUnpackaged()` to get context set via earlier call to `ApplicationData.SetContextForUnpackaged(publisher, product)`.
 
 #1 is the common case when called by the application developer who creates the executable.
 
 #2 is needed by components used in processes where the component author doesn't know the calling
-processes' context at build time, and isn't otherwise able to be handed the context at runtime. The
+processes' context at build time, and isn't otherwise able to be handled the context at runtime. The
 application sets the context fo the process and component authors use whatever has been defined for
 the process' context.
 
@@ -226,13 +226,73 @@ unpackaged process. These values follow the same rules as the parameters to
 `ApplicationData.GetForUnpackaged(publisher, product)` e.g. they must be strings
 with length >0.
 
-`SetContextForUnpackaged()` fails if the context has already been set i.e. calling
-`SetContextForUnpackaged()` more than once is an error.
-
-If `SetContextForUnpackaged()` is set, it uses these values regardles if resources are defined in
+`SetContextForUnpackaged(product, publisher)` uses these values regardless if resources are defined in
 the executable.
 
-### 3.5.3 GetForUnpackaged() context resolution
+Setting the context fails if the context has already been set and the new values differ from the
+current context. For example:
+
+```c#
+ApplicationData.SetContextForUnpackaged("Contoso", "PointOfSale");
+...
+ApplicationData.SetContextForUnpackaged("Fabrikam", "PointOfSale");
+```
+
+or
+
+```c#
+// EXE resources are Publisher != "Contoso" and/or Product != "PointOfSale"
+ApplicationData.SetContextForUnpackaged();
+...
+ApplicationData.SetContextForUnpackaged("Contoso", "PointOfSale");
+```
+
+or other variations.
+
+Multiple calls to set the context only succeed if the new values match the current values. For example:
+
+```c#
+ApplicationData.SetContextForUnpackaged("Contoso", "PointOfSale");
+...
+ApplicationData.SetContextForUnpackaged("Contoso", "PointOfSale");
+```
+
+or
+
+```c#
+ApplicationData.SetContextForUnpackaged()
+...
+ApplicationData.SetContextForUnpackaged()
+```
+
+or
+
+```c#
+// EXE resources are Publisher = "Contoso" and/or Product = "PointOfSale"
+ApplicationData.SetContextForUnpackaged();
+...
+ApplicationData.SetContextForUnpackaged("Contoso", "PointOfSale");
+```
+
+or other variations.
+
+### 3.5.3 PublisherContextForUnpackaged and ProductContextForUnpackaged
+
+`PublisherContextForUnpackaged` and `ProductContextForUnpackaged` properties return the context
+values if set, or an empty string if `SetContextForUnpackaged` hasn't been called.
+
+Developers can use this to check if the unpackaged process' context has been set via
+`SetContextForUnpackaged()`. For example:
+
+```c#
+// Set the process' context if it hasn't already been set
+if (String.IsNullOrEmpty(ApplicationData.PublisherContextForUnpackaged))
+{
+    ApplicationData.SetContextForUnpackaged();
+}
+```
+
+### 3.5.4 GetForUnpackaged() context resolution
 
 The algorithm for `GetForUnpackaged()` to determine its context:
 
@@ -248,6 +308,20 @@ void SetContextForUnpackaged(const std::wstring& publisher, const std::wstring& 
     THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_ALREADY_ASSIGNED), !g_unpackagedProduct.empty());
     g_unpackagedPublisher = publisher;
     g_unpackagedProduct = product;
+}
+
+ApplicationData GetForUnpackaged()
+{
+    std::wstring publisher;
+    std::wstring product;
+
+    {
+        auto lock{ std::unique_lock<std::mutex>(g_unpackagedLock) };
+        publisher = g_unpackagedPublisher;
+        product = g_unpackagedProduct;
+    }
+
+    return GetForUnpackaged(publisher, product);
 }
 
 void GetUnpackagedContext(std::wstring& publisher, std::wstring& product)
@@ -328,7 +402,7 @@ void SaveData(string data)
 
 ## 4.2. Unpackaged app using package'd app's LocalPath
 
-An unpackaged app app creating a file in the Fabrikam app's LocalPath data store.
+An unpackaged app creating a file in the Fabrikam app's LocalPath data store.
 
 ```c#
 void SaveData(string data)
@@ -355,7 +429,7 @@ void SaveData(string data)
 
 ## 4.4. Unpackaged app using LocalPath
 
-An unpackaged app app creating a file in its LocalPath data store.
+An unpackaged app creating a file in its LocalPath data store.
 
 ```c#
 void SaveData(string data)
@@ -394,7 +468,7 @@ HRESULT SaveData(DWORD dataLength, void* data)
 
 ## 4.6. Component in Unpackaged app using LocalPath - Context defined at build-time
 
-A component in an unpackaged app app creating a file in the app's LocalPath data store when the app
+A component in an unpackaged app creating a file in the app's LocalPath data store when the app
 has defined the unpackaged context in resources at build-time.
 
 ```rc
@@ -415,7 +489,34 @@ void SaveData(string data)
 
 ## 4.7. Component in Unpackaged app using LocalPath - Context defined at run-time
 
-A component in an unpackaged app app creating a file in the app's LocalPath data store after the app
+A component in an unpackaged app creating a file in the app's LocalPath data store after the app
+has defined the unpackaged context at run-time.
+
+```c#
+class Program
+{
+    static void Main()
+    {
+        string publisher = "Fabrikam";
+        string product = "Contoso";
+        ApplicationData.SetContextForUnpackaged(publisher, product)
+        ...
+    }
+}
+```
+
+```c#
+void SaveData(string data)
+{
+    var applicationData = ApplicationData.GetForUnpackaged();
+    var filename = Path.Combine(applicationData.LocalPath, "stuff.dat");
+    File.WriteAllText(filename, data, System.Text.UTF8Encoding);
+}
+```
+
+## 4.8. Component in Unpackaged app conditionally using LocalPath - Context defined at run-time
+
+A component in an unpackaged app creating a file in the app's LocalPath data store after the app
 has defined the unpackaged context at run-time.
 
 ```c#
@@ -562,8 +663,22 @@ namespace Microsoft.Windows.Storage
 
         /// Set the context (product and publisher) for the current unpackaged app.
         /// @see GetForUnpackaged()
+        /// @see PublisherContextForUnpackaged
+        /// @see ProductContextForUnpackaged
         [contract(ApplicationDataContract, 3)]
         static void SetContextForUnpackaged(String publisher, String product);
+
+        /// Get the context's publisher for the current unpackaged app.
+        /// @see SetContextForUnpackaged()
+        /// @see ProductContextForUnpackaged
+        [contract(ApplicationDataContract, 3)]
+        static String PublisherContextForUnpackaged { get; }
+
+        /// Get the context's product for the current unpackaged app.
+        /// @see SetContextForUnpackaged()
+        /// @see PublisherContextForUnpackaged
+        [contract(ApplicationDataContract, 3)]
+        static String ProductContextForUnpackaged { get; }
 
         /// Return true if the package family supports the machine data store.
         Boolean IsMachinePathSupported { get; };
