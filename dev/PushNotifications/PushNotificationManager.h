@@ -26,7 +26,8 @@ namespace winrt::Microsoft::Windows::PushNotifications::implementation
                                                                     INotificationManagerDeserializer>
     {
         PushNotificationManager();
-        ~PushNotificationManager();
+        // No destructor cleanup: Default() keeps this instance in the COM static store, so it is destroyed only once COM
+        // is shutting down, when calls to other processes can crash. Apps that need cleanup call Unregister() first.
         static bool IsSupported();
         static winrt::Microsoft::Windows::PushNotifications::PushNotificationManager Default();
         static winrt::Windows::Foundation::IInspectable PushDeserialize(winrt::Windows::Foundation::Uri const& uri);
