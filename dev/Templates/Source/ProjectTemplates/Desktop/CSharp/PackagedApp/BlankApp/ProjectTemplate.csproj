@@ -28,9 +28,51 @@
 
     <!-- Publish Properties -->
   <PropertyGroup>
-    <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+    <WinAppSdkUseStandardPublishBehavior Condition="'$(WinAppSdkUseStandardPublishBehavior)' == ''">true</WinAppSdkUseStandardPublishBehavior>
+    <!-- TODO: Set this default to the first stable MSIX build tools release supporting standard publish behavior. -->
+    <WinAppSdkMinimumMsixBuildToolsVersion Condition="'$(WinAppSdkMinimumMsixBuildToolsVersion)' == ''"></WinAppSdkMinimumMsixBuildToolsVersion>
+    <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
+    <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(PublishAot)' != 'true'">true</PublishReadyToRun>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <SelfContained Condition="'$(SelfContained)' == ''">true</SelfContained>
+    <WindowsAppSDKSelfContained Condition="'$(WindowsAppSDKSelfContained)' == ''">true</WindowsAppSDKSelfContained>
+    <IncludeAllContentForSelfExtract Condition="'$(IncludeAllContentForSelfExtract)' == ''">true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+  <Target Name="_CheckWinAppSdkPublishTooling"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="ResolvePackageAssets"
+          Condition="'$(WinAppSdkUseStandardPublishBehavior)' == 'true' and '$(DesignTimeBuild)' != 'true' and '$(EnableMsixTooling)' != 'false'">
+    <!-- The SDK's normal-build design-time items can omit transitive packages. -->
+    <ResolvePackageDependencies ProjectPath="$(MSBuildProjectFullPath)"
+                                ProjectAssetsFile="$(ProjectAssetsFile)"
+                                ProjectLanguage="$(Language)"
+                                TargetFramework="$(TargetFramework)">
+      <Output TaskParameter="PackageDependencies" ItemName="_WinAppSdkPackageDependencies" />
+    </ResolvePackageDependencies>
+    <ItemGroup>
+      <_WinAppSdkMsixDependency Include="@(_WinAppSdkPackageDependencies)"
+                               Condition="'%(_WinAppSdkPackageDependencies.ParentTarget)' == '$(TargetFramework)' and
+                                 $([System.String]::Copy('%(_WinAppSdkPackageDependencies.Identity)').ToLowerInvariant().StartsWith('microsoft.windows.sdk.buildtools.msix/'))" />
+      <_WinAppSdkResolvedMsix Include="@(_WinAppSdkMsixDependency->Distinct())" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_WinAppSdkResolvedMsixIdentity>@(_WinAppSdkResolvedMsix)</_WinAppSdkResolvedMsixIdentity>
+      <_WinAppSdkResolvedMsixVersion Condition="'$(_WinAppSdkResolvedMsixIdentity)' != ''">$([System.IO.Path]::GetFileName('$(_WinAppSdkResolvedMsixIdentity)'))</_WinAppSdkResolvedMsixVersion>
+      <_WinAppSdkMsixVersionDescription Condition="'$(_WinAppSdkResolvedMsixVersion)' == ''">not resolved</_WinAppSdkMsixVersionDescription>
+      <_WinAppSdkMsixVersionDescription Condition="'$(_WinAppSdkResolvedMsixVersion)' != ''">$(_WinAppSdkResolvedMsixVersion)</_WinAppSdkMsixVersionDescription>
+      <_WinAppSdkRequiredMsixVersion>$(WinAppSdkMinimumMsixBuildToolsVersion)</_WinAppSdkRequiredMsixVersion>
+      <_WinAppSdkRequiredMsixVersion Condition="'$(_WinAppSdkRequiredMsixVersion)' == ''">a release supporting standard publish behavior (minimum release version TBD)</_WinAppSdkRequiredMsixVersion>
+      <_WinAppSdkMsixTooOld>false</_WinAppSdkMsixTooOld>
+      <_WinAppSdkMsixTooOld Condition="'$(WinAppSdkMinimumMsixBuildToolsVersion)' == '' and '$(WinAppSdkStandardPublishBehaviorSupported)' != 'true'">true</_WinAppSdkMsixTooOld>
+      <_WinAppSdkMsixTooOld Condition="'$(WinAppSdkMinimumMsixBuildToolsVersion)' != '' and '$(_WinAppSdkResolvedMsixVersion)' != '' and
+          ($([MSBuild]::VersionLessThan('$(_WinAppSdkResolvedMsixVersion)', '$(WinAppSdkMinimumMsixBuildToolsVersion)')) or
+           ($([MSBuild]::VersionEquals('$(_WinAppSdkResolvedMsixVersion)', '$(WinAppSdkMinimumMsixBuildToolsVersion)')) and
+            $([System.String]::Copy('$(_WinAppSdkResolvedMsixVersion)').Contains('-'))))">true</_WinAppSdkMsixTooOld>
+    </PropertyGroup>
+    <Warning Code="WASDKPUB001"
+             Condition="'$(_WinAppSdkResolvedMsixVersion)' == '' or '$(_WinAppSdkMsixTooOld)' == 'true'"
+             Text="WinAppSdkUseStandardPublishBehavior requires Microsoft.Windows.SDK.BuildTools.MSIX $(_WinAppSdkRequiredMsixVersion); resolved version: $(_WinAppSdkMsixVersionDescription). Update Microsoft.WindowsAppSDK or explicitly reference compatible MSIX build tools. No package references have been changed." />
+  </Target>
 </Project>
