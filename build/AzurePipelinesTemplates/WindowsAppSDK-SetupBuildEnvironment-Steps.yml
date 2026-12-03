@@ -2,6 +2,9 @@ parameters:
 - name: "IsOneBranch"
   type: boolean
   default: true
+- name: IsMonobuild
+  type: boolean
+  default: false
 
 steps:
 - task: UseDotNet@2
@@ -77,6 +80,9 @@ steps:
 
 - task: PowerShell@2
   displayName: GenerateVersionInfo
+  env:
+    ${{ if eq(parameters.IsMonobuild, true) }}:
+      WindowsAppSDKBinaryVersion: $(WindowsAppSDKBinaryVersion)
   inputs:
     filePath: '$(Build.SourcesDirectory)\build\VersionInfo\GenerateVersionInfo.ps1'
     arguments: >
