@@ -2,6 +2,9 @@ parameters:
 - name: "IsOneBranch"
   type: boolean
   default: true
+- name: IsMonobuild
+  type: boolean
+  default: false
 
 steps:
 - task: UseDotNet@2

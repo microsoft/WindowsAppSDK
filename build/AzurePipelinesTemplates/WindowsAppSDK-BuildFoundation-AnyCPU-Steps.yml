@@ -29,6 +29,7 @@ steps:
 - template: WindowsAppSDK-SetupBuildEnvironment-Steps.yml
   parameters:
     IsOneBranch: ${{ parameters.IsOneBranch }}
+    IsMonobuild: ${{ parameters.IsMonobuild }}
 
 - task: PowerShell@2
   name: BuildFoundation
