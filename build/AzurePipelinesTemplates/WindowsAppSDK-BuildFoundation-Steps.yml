@@ -36,6 +36,7 @@ steps:
 - template: WindowsAppSDK-SetupBuildEnvironment-Steps.yml
   parameters:
     IsOneBranch: ${{ parameters.IsOneBranch }}
+    IsMonobuild: ${{ parameters.IsMonobuild }}
 
 - task: NuGetAuthenticate@1
 
