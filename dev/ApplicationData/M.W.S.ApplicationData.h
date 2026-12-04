@@ -21,6 +21,9 @@ namespace winrt::Microsoft::Windows::Storage::implementation
         static winrt::Microsoft::Windows::Storage::ApplicationData GetForUnpackaged(hstring const& publisher, hstring const& product);
         static winrt::Microsoft::Windows::Storage::ApplicationData GetForUnpackaged();
         static void SetContextForUnpackaged(winrt::hstring const& publisher, winrt::hstring const& product);
+        static void SetContextForUnpackaged();
+        static winrt::hstring PublisherContextForUnpackaged();
+        static winrt::hstring ProductContextForUnpackaged();
         bool IsMachinePathSupported();
         hstring LocalCachePath();
         hstring LocalPath();
@@ -46,6 +49,7 @@ namespace winrt::Microsoft::Windows::Storage::implementation
         static hstring StorageFolderToPath(winrt::Windows::Storage::StorageFolder storageFolder);
         static void _VerifyPublisher(winrt::hstring const& string);
         static void _VerifyProduct(winrt::hstring const& string);
+        static void GetUnpackagedContextFromResource(winrt::hstring& publisher, winrt::hstring& product);
 
     private:
         static std::mutex s_unpackagedContextLock;

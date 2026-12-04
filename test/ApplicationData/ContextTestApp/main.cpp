@@ -79,6 +79,8 @@ namespace
         {
             ExpectFailure(E_INVALIDARG, [&] { contextStatics.SetContextForUnpackaged(invalidName, c_apiProduct); });
             ExpectFailure(E_INVALIDARG, [&] { contextStatics.SetContextForUnpackaged(c_apiPublisher, invalidName); });
+            THROW_HR_IF(E_FAIL, !contextStatics.PublisherContextForUnpackaged().empty());
+            THROW_HR_IF(E_FAIL, !contextStatics.ProductContextForUnpackaged().empty());
         }
 
         contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct);
@@ -86,7 +88,11 @@ namespace
         auto second{ CheckContext(explicitStatics, contextStatics, c_apiPublisher, c_apiProduct) };
         first.Close();
         THROW_HR_IF(E_FAIL, second.LocalPath().empty());
-        ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct); });
+        contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct);
+        THROW_HR_IF(E_FAIL, contextStatics.PublisherContextForUnpackaged() != c_apiPublisher);
+        THROW_HR_IF(E_FAIL, contextStatics.ProductContextForUnpackaged() != c_apiProduct);
+        ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(L"AnotherPublisher", c_apiProduct); });
+        ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(c_apiPublisher, L"AnotherProduct"); });
         ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(L"AnotherPublisher", L"AnotherProduct"); });
         CheckContext(explicitStatics, contextStatics, c_apiPublisher, c_apiProduct);
     }
@@ -145,6 +151,7 @@ namespace
                     try
                     {
                         contextStatics.SetContextForUnpackaged(publishers[i], products[i]);
+                        contextStatics.SetContextForUnpackaged(publishers[i], products[i]);
                     }
                     catch (...)
                     {
@@ -202,7 +209,21 @@ namespace
 
 int wmain(int argc, wchar_t* argv[])
 {
-    const auto loggingResult{ WEX::Logging::LogController::InitializeLogging() };
+    if (argc != 5)
+    {
+        std::fwprintf(stderr, L"Expected scenario, runtime, HRESULT, and TAEF connection data; argc=%d\n", argc);
+        return static_cast<int>(E_INVALIDARG);
+    }
+    // Match URFW_ExeUsingWinAppSDK's TaefInitializeLogging: publish the logger command
+    // for implicit initialization and explicitly connect this process to the parent log.
+    const auto loggerCommand{ WEX::Common::String(WEX::Logging::c_szWexLoggerRemoteConnectionData).Append(argv[4]) };
+    if (!::SetEnvironmentVariableW(L"ApplicationDataContextTestApp_cmd", loggerCommand))
+    {
+        const auto error{ ::GetLastError() };
+        std::fwprintf(stderr, L"TAEF logging environment setup failed: %lu\n", error);
+        return static_cast<int>(HRESULT_FROM_WIN32(error));
+    }
+    const auto loggingResult{ WEX::Logging::LogController::InitializeLogging(argv[4]) };
     if (FAILED(loggingResult))
     {
         std::fwprintf(stderr, L"TAEF logging initialization failed: 0x%08X\n", static_cast<unsigned int>(loggingResult));
@@ -217,7 +238,6 @@ int wmain(int argc, wchar_t* argv[])
 
     try
     {
-        THROW_HR_IF_MSG(E_INVALIDARG, argc != 5, "argc=%d", argc);
         WEX::Logging::Log::Comment(WEX::Common::String().Format(L"ApplicationData context scenario: %s", argv[1]));
         winrt::init_apartment();
         auto uninitialize{ wil::scope_exit([] { winrt::uninit_apartment(); }) };
@@ -239,6 +259,8 @@ int wmain(int argc, wchar_t* argv[])
             return 0;
         }
         auto contextStatics{ factory.as<Storage::IApplicationDataStatics3>() };
+        THROW_HR_IF(E_FAIL, !contextStatics.PublisherContextForUnpackaged().empty());
+        THROW_HR_IF(E_FAIL, !contextStatics.ProductContextForUnpackaged().empty());
 
         if ((scenario == L"resources") || (scenario == L"publisher-prefix") || (scenario == L"product-prefix"))
         {
@@ -246,6 +268,18 @@ int wmain(int argc, wchar_t* argv[])
             CheckContext(explicitStatics, contextStatics,
                          scenario == L"publisher-prefix" ? L"Good" : c_resourcePublisher,
                          scenario == L"product-prefix" ? L"Good" : c_resourceProduct);
+            THROW_HR_IF(E_FAIL, !contextStatics.PublisherContextForUnpackaged().empty());
+            THROW_HR_IF(E_FAIL, !contextStatics.ProductContextForUnpackaged().empty());
+        }
+        else if (scenario == L"resource-set")
+        {
+            contextStatics.SetContextForUnpackaged();
+            contextStatics.SetContextForUnpackaged();
+            contextStatics.SetContextForUnpackaged(c_resourcePublisher, c_resourceProduct);
+            THROW_HR_IF(E_FAIL, contextStatics.PublisherContextForUnpackaged() != c_resourcePublisher);
+            THROW_HR_IF(E_FAIL, contextStatics.ProductContextForUnpackaged() != c_resourceProduct);
+            ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct); });
+            CheckContext(explicitStatics, contextStatics, c_resourcePublisher, c_resourceProduct);
         }
         else if (scenario == L"setter")
         {
@@ -256,6 +290,7 @@ int wmain(int argc, wchar_t* argv[])
             const auto prior{ CheckContext(explicitStatics, contextStatics, c_resourcePublisher, c_resourceProduct) };
             const auto priorPath{ prior.LocalPath() };
             contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct);
+            ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(); });
             CheckContext(explicitStatics, contextStatics, c_apiPublisher, c_apiProduct);
             THROW_HR_IF(E_FAIL, prior.LocalPath() != priorPath);
             const auto independent{ explicitStatics.GetForUnpackaged(c_resourcePublisher, c_resourceProduct) };
@@ -266,6 +301,9 @@ int wmain(int argc, wchar_t* argv[])
             const auto expected{ static_cast<HRESULT>(std::wcstoul(argv[3], nullptr, 16)) };
             explicitStatics.GetForUnpackaged(c_apiPublisher, c_apiProduct);
             ExpectFailure(expected, [&] { contextStatics.GetForUnpackaged(); });
+            ExpectFailure(expected, [&] { contextStatics.SetContextForUnpackaged(); });
+            THROW_HR_IF(E_FAIL, !contextStatics.PublisherContextForUnpackaged().empty());
+            THROW_HR_IF(E_FAIL, !contextStatics.ProductContextForUnpackaged().empty());
             contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct);
             CheckContext(explicitStatics, contextStatics, c_apiPublisher, c_apiProduct);
         }

@@ -77,9 +77,9 @@ namespace Test::ApplicationData::Tests
             const auto runtime{ ::Test::FileSystem::GetWindowsAppRuntimeDllAbsoluteFilename() };
             WEX::Common::NoThrowString connectionData;
             VERIFY_SUCCEEDED(WEX::Logging::RemoteLogController::GenerateConnectionData(connectionData));
-            std::wstring command{ static_cast<PCWSTR>(WEX::Common::String().Format(L"\"%s\" %s \"%s\" %08X %s\"%s\"",
+            std::wstring command{ static_cast<PCWSTR>(WEX::Common::String().Format(L"\"%s\" %s \"%s\" %08X \"%s\"",
                 executable.c_str(), scenario, runtime.c_str(), static_cast<unsigned int>(expectedFailure),
-                WEX::Logging::c_szWexLoggerRemoteConnectionData, static_cast<PCWSTR>(connectionData))) };
+                static_cast<PCWSTR>(connectionData))) };
             STARTUPINFOW startup{ sizeof(startup) };
             wil::unique_process_information process;
             VERIFY_WIN32_BOOL_SUCCEEDED(::CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE,
@@ -103,6 +103,7 @@ namespace Test::ApplicationData::Tests
         {
             RunScenario(L"resources");
             RunScenario(L"late-set");
+            RunScenario(L"resource-set");
         }
 
         TEST_METHOD(ApiContextValidationAndSetOnce)
