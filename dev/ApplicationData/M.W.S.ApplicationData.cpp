@@ -156,14 +156,26 @@ namespace winrt::Microsoft::Windows::Storage::implementation
         }
         if (publisher.empty() || product.empty())
         {
-            const auto module{ ::GetModuleHandleW(nullptr) };
-            THROW_LAST_ERROR_IF(!module);
-            publisher = GetUnpackagedContextResource(module, L"ApplicationData.Publisher");
-            THROW_WIN32_IF_MSG(ERROR_RESOURCE_NOT_PRESENT, publisher.empty(), "ApplicationData.Publisher");
-            product = GetUnpackagedContextResource(module, L"ApplicationData.Product");
-            THROW_WIN32_IF_MSG(ERROR_RESOURCE_NOT_PRESENT, product.empty(), "ApplicationData.Product");
+            GetUnpackagedContextFromResource(publisher, product);
         }
         return GetForUnpackaged(publisher, product);
+    }
+    void ApplicationData::GetUnpackagedContextFromResource(winrt::hstring& publisher, winrt::hstring& product)
+    {
+        const auto module{ ::GetModuleHandleW(nullptr) };
+        THROW_LAST_ERROR_IF_MSG(!module, "GetModuleHandleW(nullptr)");
+        publisher = GetUnpackagedContextResource(module, L"ApplicationData.Publisher");
+        THROW_WIN32_IF_MSG(ERROR_RESOURCE_NOT_PRESENT, publisher.empty(), "ApplicationData.Publisher");
+        product = GetUnpackagedContextResource(module, L"ApplicationData.Product");
+        THROW_WIN32_IF_MSG(ERROR_RESOURCE_NOT_PRESENT, product.empty(), "ApplicationData.Product");
+    }
+    void ApplicationData::SetContextForUnpackaged()
+    {
+        THROW_HR_IF(E_NOTIMPL, !::Microsoft::Windows::Storage::ApplicationData::Feature_ApplicationDataUnpackagedContext::IsEnabled());
+        winrt::hstring publisher;
+        winrt::hstring product;
+        GetUnpackagedContextFromResource(publisher, product);
+        SetContextForUnpackaged(publisher, product);
     }
     void ApplicationData::SetContextForUnpackaged(winrt::hstring const& publisher, winrt::hstring const& product)
     {
@@ -172,8 +184,14 @@ namespace winrt::Microsoft::Windows::Storage::implementation
         _VerifyProduct(product);
 
         const auto lock{ std::unique_lock<std::mutex>(s_unpackagedContextLock) };
-        THROW_WIN32_IF_MSG(ERROR_ALREADY_ASSIGNED, !s_unpackagedPublisher.empty(), "Publisher=%ls", s_unpackagedPublisher.c_str());
-        THROW_WIN32_IF_MSG(ERROR_ALREADY_ASSIGNED, !s_unpackagedProduct.empty(), "Product=%ls", s_unpackagedProduct.c_str());
+        THROW_WIN32_IF_MSG(ERROR_ALREADY_ASSIGNED, !s_unpackagedPublisher.empty() && (s_unpackagedPublisher != publisher),
+            "Publisher=%ls Requested=%ls", s_unpackagedPublisher.c_str(), publisher.c_str());
+        THROW_WIN32_IF_MSG(ERROR_ALREADY_ASSIGNED, !s_unpackagedProduct.empty() && (s_unpackagedProduct != product),
+            "Product=%ls Requested=%ls", s_unpackagedProduct.c_str(), product.c_str());
+        if (!s_unpackagedPublisher.empty() && !s_unpackagedProduct.empty())
+        {
+            return;
+        }
 
         // Retain the module so releasing factories cannot reset the process's set-once context.
         static wil::winrt_module_reference moduleReference;
@@ -181,6 +199,18 @@ namespace winrt::Microsoft::Windows::Storage::implementation
         s_unpackagedPublisher = publisher;
         s_unpackagedProduct = product;
         resetPublisher.release();
+    }
+    winrt::hstring ApplicationData::PublisherContextForUnpackaged()
+    {
+        THROW_HR_IF(E_NOTIMPL, !::Microsoft::Windows::Storage::ApplicationData::Feature_ApplicationDataUnpackagedContext::IsEnabled());
+        const auto lock{ std::unique_lock<std::mutex>(s_unpackagedContextLock) };
+        return s_unpackagedPublisher;
+    }
+    winrt::hstring ApplicationData::ProductContextForUnpackaged()
+    {
+        THROW_HR_IF(E_NOTIMPL, !::Microsoft::Windows::Storage::ApplicationData::Feature_ApplicationDataUnpackagedContext::IsEnabled());
+        const auto lock{ std::unique_lock<std::mutex>(s_unpackagedContextLock) };
+        return s_unpackagedProduct;
     }
     bool ApplicationData::IsMachinePathSupported()
     {

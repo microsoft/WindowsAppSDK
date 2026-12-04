@@ -97,9 +97,22 @@ namespace Microsoft.Windows.Storage
         [method_name("GetDefaultForUnpackaged")]
         static ApplicationData GetForUnpackaged();
 
-        /// Set the process's unpackaged publisher and product once for its lifetime.
+        /// Set the process's unpackaged publisher and product. Repeating the same values succeeds.
         [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
         static void SetContextForUnpackaged(String publisher, String product);
+
+        /// Set the process's unpackaged context from resources in the process executable.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        [method_name("SetDefaultContextForUnpackaged")]
+        static void SetContextForUnpackaged();
+
+        /// Get the explicitly set publisher, or an empty string if no context has been set.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        static String PublisherContextForUnpackaged { get; };
+
+        /// Get the explicitly set product, or an empty string if no context has been set.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        static String ProductContextForUnpackaged { get; };
 
         /// Return true if the package family supports the machine data store.
         Boolean IsMachinePathSupported { get; };
