@@ -50,7 +50,6 @@ try {
     $templateRoot = Join-Path $PSScriptRoot 'templates'
     $appProjects = @(Get-ChildItem -LiteralPath $templateRoot -Filter 'ProjectTemplate.csproj' -Recurse |
         Where-Object { $_.Directory.Name -notin @('class-library', 'unit-test') })
-    $appProjects += Get-Item -LiteralPath (Join-Path $PSScriptRoot '..\Source\ProjectTemplates\Desktop\CSharp\PackagedApp\BlankApp\ProjectTemplate.csproj')
     $properties = 'WinAppSdkUseStandardPublishBehavior,PublishAot,PublishTrimmed,PublishReadyToRun,PublishSingleFile,EnableMsixTooling,SelfContained,WindowsAppSDKSelfContained,IncludeAllContentForSelfExtract'
     foreach ($project in $appProjects) {
         foreach ($configuration in @('Debug', 'Release')) {
@@ -180,23 +179,20 @@ static void TrimUnsafe() { }
     $packages = Join-Path $workingRoot 'packages'
     New-Item -ItemType Directory -Path $feed | Out-Null
     $packageDefinitions = @(
-        @{ Id = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Version = '1.6.0'; Supported = $false },
-        @{ Id = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Version = '1.7.10-preview.1'; Supported = $true },
-        @{ Id = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Version = '1.7.10'; Supported = $true },
-        @{ Id = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Version = '1.7.11'; Supported = $true },
-        @{ Id = 'Microsoft.WindowsAppSDK.Base'; Version = '88.0.0'; Dependency = '1.6.0' },
-        @{ Id = 'Microsoft.WindowsAppSDK.Base'; Version = '89.0.0'; Dependency = '1.7.10' }
+        @{ Id = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Version = '1.6.0' },
+        @{ Id = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Version = '1.7.10' },
+        @{ Id = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Version = '1.7.11' },
+        @{ Id = 'Microsoft.WindowsAppSDK.Base'; Version = '88.0.0'; DependencyId = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Dependency = '1.6.0' },
+        @{ Id = 'Microsoft.WindowsAppSDK.Base'; Version = '89.0.0'; DependencyId = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Dependency = '1.7.10' },
+        @{ Id = 'Microsoft.WindowsAppSDK'; Version = '98.0.0'; DependencyId = 'Microsoft.WindowsAppSDK.Base'; Dependency = '88.0.0' },
+        @{ Id = 'Microsoft.WindowsAppSDK'; Version = '99.0.0'; DependencyId = 'Microsoft.WindowsAppSDK.Base'; Dependency = '89.0.0' }
     )
     foreach ($package in $packageDefinitions) {
         $dependency = if ($package['Dependency']) {
-            "<dependencies><dependency id=`"Microsoft.Windows.SDK.BuildTools.MSIX`" version=`"$($package.Dependency)`" /></dependencies>"
+            "<dependencies><dependency id=`"$($package.DependencyId)`" version=`"$($package.Dependency)`" /></dependencies>"
         } else { '' }
         $entries = @{
             "$($package.Id).nuspec" = "<package><metadata><id>$($package.Id)</id><version>$($package.Version)</version><authors>Test</authors><description>Publish tooling regression fixture</description>$dependency</metadata></package>"
-        }
-        if ($package.Id -eq 'Microsoft.Windows.SDK.BuildTools.MSIX') {
-            $support = if ($package.Supported) { '<PropertyGroup><WinAppSdkStandardPublishBehaviorSupported>true</WinAppSdkStandardPublishBehaviorSupported></PropertyGroup>' } else { '' }
-            $entries["buildTransitive/$($package.Id).props"] = "<Project>$support</Project>"
         }
         $archive = [System.IO.Compression.ZipFile]::Open((Join-Path $feed "$($package.Id).$($package.Version).nupkg"), 'Create')
         try {
@@ -208,59 +204,47 @@ static void TrimUnsafe() { }
         finally { $archive.Dispose() }
     }
 
-    $guard = $template.SelectSingleNode('/Project/Target[@Name="_CheckWinAppSdkPublishTooling"]').OuterXml
     $cases = @(
-        @{ Name = 'OldTransitive'; Warning = $true },
-        @{ Name = 'NewTransitive'; Base = '89.0.0'; Resolved = '1.7.10' },
-        @{ Name = 'NewerDirectOverride'; Direct = '1.7.11'; Resolved = '1.7.11' },
-        @{ Name = 'PrereleaseBelowStableMinimum'; Direct = '1.7.10-preview.1'; Resolved = '1.7.10-preview.1'; Warning = $true },
-        @{ Name = 'ConfiguredHigherMinimum'; Base = '89.0.0'; Resolved = '1.7.10'; Minimum = '1.8.0'; Warning = $true },
-        @{ Name = 'PendingMinimumOldTooling'; Minimum = ''; Warning = $true },
-        @{ Name = 'PendingMinimumSupportedTooling'; Minimum = ''; Base = '89.0.0'; Resolved = '1.7.10' },
-        @{ Name = 'ExplicitOptOut'; OptIn = 'false'; Warning = $false },
-        @{ Name = 'DesignTimeBuild'; DesignTime = 'true'; Warning = $false },
-        @{ Name = 'MsixToolingDisabled'; Tooling = 'false'; Warning = $false },
-        @{ Name = 'MissingMsix'; Base = ''; Resolved = ''; Warning = $true },
-        @{ Name = 'WarningAsError'; Warning = $true; Promote = $true }
+        @{ Name = 'SdkDependencyFloor' },
+        @{ Name = 'NewerDirectOverride'; DirectId = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Direct = '1.7.11'; Resolved = '1.7.11' },
+        @{ Name = 'DowngradedMsix'; DirectId = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Direct = '1.6.0'; Downgrade = $true },
+        @{ Name = 'DowngradedBase'; DirectId = 'Microsoft.WindowsAppSDK.Base'; Direct = '88.0.0'; Downgrade = $true },
+        @{ Name = 'PinnedOlderSdk'; Sdk = '98.0.0'; Resolved = '1.6.0' }
     )
     foreach ($case in $cases) {
-        $settings = @{ Base = '88.0.0'; Direct = ''; Minimum = '1.7.10'; Resolved = '1.6.0'; OptIn = 'true'; DesignTime = 'false'; Tooling = 'true'; Warning = $false; Promote = $false }
+        $settings = @{ Sdk = '99.0.0'; DirectId = ''; Direct = ''; Resolved = '1.7.10'; Downgrade = $false }
         foreach ($key in $case.Keys) { $settings[$key] = $case[$key] }
         $caseDirectory = Join-Path $workingRoot $case.Name
         New-Item -ItemType Directory -Path $caseDirectory | Out-Null
-        $references = if ($settings.Base) { "<PackageReference Include=`"Microsoft.WindowsAppSDK.Base`" Version=`"$($settings.Base)`" />" } else { '' }
+        $references = "<PackageReference Include=`"Microsoft.WindowsAppSDK`" Version=`"$($settings.Sdk)`" />"
         if ($settings.Direct) {
-            $references += "<PackageReference Include=`"Microsoft.Windows.SDK.BuildTools.MSIX`" Version=`"$($settings.Direct)`" />"
+            $references += "<PackageReference Include=`"$($settings.DirectId)`" Version=`"$($settings.Direct)`" />"
         }
-        $guardProject = Join-Path $caseDirectory 'Guard.csproj'
+        $dependencyProject = Join-Path $caseDirectory 'Dependencies.csproj'
         @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net$($sdk.Major).0</TargetFramework>
-    <WinAppSdkUseStandardPublishBehavior>$($settings.OptIn)</WinAppSdkUseStandardPublishBehavior>
-    <WinAppSdkMinimumMsixBuildToolsVersion>$($settings.Minimum)</WinAppSdkMinimumMsixBuildToolsVersion>
-    <EnableMsixTooling>$($settings.Tooling)</EnableMsixTooling>
   </PropertyGroup>
   <ItemGroup>$references</ItemGroup>
-  $guard
 </Project>
-"@ | Set-Content -LiteralPath $guardProject
-        Invoke-Dotnet @('restore', $guardProject, '--source', $feed, '--packages', $packages, '-v:quiet') | Out-Null
-        $arguments = @('msbuild', $guardProject, '-nologo', '-verbosity:minimal',
-            '-target:_CheckWinAppSdkPublishTooling', "-p:DesignTimeBuild=$($settings.DesignTime)",
-            "-p:RestorePackagesPath=$packages", '-getProperty:_WinAppSdkResolvedMsixVersion')
-        if ($settings.Promote) { $arguments += '-warnAsError:WASDKPUB001' }
-        $expectedExitCode = if ($settings.Promote) { 1 } else { 0 }
+"@ | Set-Content -LiteralPath $dependencyProject
+        $arguments = @('restore', $dependencyProject, '--source', $feed, '--packages', $packages, '-v:quiet')
+        $expectedExitCode = if ($settings.Downgrade) { 1 } else { 0 }
         $output = Invoke-Dotnet -Arguments $arguments -ExpectedExitCode $expectedExitCode
-        if (($output -match 'WASDKPUB001') -ne $settings.Warning) {
-            throw "$($case.Name): unexpected tooling diagnostic:`n$output"
+        if ($settings.Downgrade) {
+            if ($output -notmatch 'error NU1605') {
+                throw "$($case.Name): restore did not reject the downgrade with NU1605:`n$output"
+            }
         }
-        $checked = $settings.OptIn -eq 'true' -and $settings.DesignTime -ne 'true' -and $settings.Tooling -ne 'false'
-        if ($checked -and $settings.Resolved -and -not $output.Contains($settings.Resolved)) {
-            throw "$($case.Name): did not validate the actually resolved MSIX version."
+        else {
+            $assets = Get-Content -LiteralPath (Join-Path $caseDirectory 'obj\project.assets.json') -Raw | ConvertFrom-Json
+            if ($assets.libraries.PSObject.Properties.Name -notcontains "Microsoft.Windows.SDK.BuildTools.MSIX/$($settings.Resolved)") {
+                throw "$($case.Name): unexpected resolved MSIX version."
+            }
         }
     }
-    Write-Output "Passed template defaults, tooling diagnostics, and managed AOT inner-loop checks with SDK $sdk targeting $framework."
+    Write-Output "Passed template defaults, NuGet dependency floors, and managed AOT inner-loop checks with SDK $sdk targeting $framework."
 }
 catch {
     Write-Error -ErrorRecord $_ -ErrorAction Continue

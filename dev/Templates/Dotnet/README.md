@@ -208,21 +208,25 @@ not first fail after native publishing. Native compilation belongs to actual
 publish/package creation. The templates and MSIX build tooling must ship
 together with this separation; older tooling can optimize during F5.
 
-Generated projects check the resolved MSIX build tools version, whether supplied
-transitively by `Microsoft.WindowsAppSDK.Base` or overridden directly. Warning
-`WASDKPUB001` identifies incompatible or missing tooling and recommends updating
-Windows App SDK or explicitly referencing compatible MSIX build tools. It never
-changes package references. Standard MSBuild warning-as-error settings can
-promote this warning to an error. The check is skipped for design-time builds,
-explicit opt-outs, and projects that disable MSIX tooling.
+**Release requirement:** publish the supporting MSIX build tools first, then
+update `Microsoft.WindowsAppSDK.Base` and `Microsoft.WindowsAppSDK`, and ship the
+templates last. Standard template package installation requests the latest
+stable SDK available from the configured feeds. Reactor templates instead pin
+Reactor and inherit its SDK dependency, so a compatible Reactor dependency chain
+must also be available before those templates ship. Legacy templates do not
+opt into this behavior and are unchanged.
 
-**Release requirement:** set the currently empty
-`WinAppSdkMinimumMsixBuildToolsVersion` default in the app and unit-test templates
-to the first stable MSIX build tools version containing this behavior before
-shipping the templates. Until that release number is known, the check uses the
-tooling's `WinAppSdkStandardPublishBehaviorSupported` capability marker. A
-prerelease with the same numeric version as the stable minimum does not satisfy
-that minimum.
+Base's MSIX dependency supplies the minimum tooling version; it does not
+necessarily select the newest standalone MSIX package. A direct reference that
+downgrades this dependency produces `NU1605`, which the .NET SDK treats as an
+error by default. Generated projects do not add custom version-check targets or
+rewrite package references.
+
+Explicitly pinning an older SDK can still select older tooling without a
+downgrade diagnostic, and developers can suppress NuGet diagnostics. A guaranteed
+minimum SDK at project creation would need enforcement in the template host or
+wizard, including explicit versions, configured feeds, and transitive SDK paths,
+rather than a build target copied into every generated project.
 
 Single-file deployment is a separate opt-in, not implied by Native AOT.
 Generate an unpackaged app and add `PublishSingleFile=true` to the first
@@ -449,8 +453,10 @@ launches every template, use the included script:
 `Test-PublishOptions.ps1` evaluates the app templates and profiles in Debug
 and Release, checks early overrides, and builds/runs a .NET probe using the
 actual template property groups. It verifies AOT/trim diagnostics, design-time
-analyzer inputs, and managed runtime checks, plus tooling warnings using isolated
-NuGet fixtures with actual transitive restore and direct overrides. It does not
+analyzer inputs, and managed runtime checks, plus the SDK-to-Base-to-MSIX dependency
+floor using isolated NuGet fixtures. These cover compatible transitive resolution,
+newer direct overrides, rejected MSIX/Base downgrades, and the explicitly older SDK
+case that cannot be protected by the dependency floor alone. It does not
 replace generated WinUI startup tests or MSIX tooling's legacy-versus-opt-in
 layout/publish tests. Use
 `-DotnetSdkVersion` and `-TargetFramework` to select an installed SDK and runtime
