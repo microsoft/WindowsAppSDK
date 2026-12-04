@@ -77,8 +77,8 @@
     Reactor.DevtoolsSupport switch. Together they make the Reactor devtools
     available without turning them on: to get the in-app dev menu, launch with
     the devtools "app" subcommand and render DevtoolsMenu(...) in your UI.
-    Release / Publish builds drop the package and the host-config switch so the
-    trim / AOT analyzers stay happy. To enable devtools in Release too, move
+    Release builds drop the package and the host-config switch. Publish compatibility
+    analysis stays enabled in Debug too. To enable devtools in Release too, move
     these into the unconditioned ItemGroup above.
   -->
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
@@ -99,9 +99,14 @@
 
   <!-- Publish Properties -->
   <PropertyGroup>
-    <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+    <WinAppSdkUseStandardPublishBehavior Condition="'$(WinAppSdkUseStandardPublishBehavior)' == ''">true</WinAppSdkUseStandardPublishBehavior>
+    <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
+    <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(PublishAot)' != 'true'">true</PublishReadyToRun>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <SelfContained Condition="'$(SelfContained)' == ''">true</SelfContained>
+    <WindowsAppSDKSelfContained Condition="'$(WindowsAppSDKSelfContained)' == ''">true</WindowsAppSDKSelfContained>
+    <IncludeAllContentForSelfExtract Condition="'$(IncludeAllContentForSelfExtract)' == ''">true</IncludeAllContentForSelfExtract>
   </PropertyGroup>
 </Project>

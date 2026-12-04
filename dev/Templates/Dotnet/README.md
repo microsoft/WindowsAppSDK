@@ -179,6 +179,75 @@ Supported choices: `net10.0`, `net11.0`. If you omit
 You can also edit `<TargetFramework>` in the
 generated `.csproj` afterward.
 
+### Publishing modes
+
+New app and unit-test templates opt into standard .NET publishing with
+`WinAppSdkUseStandardPublishBehavior=true`. Compatible MSIX tooling keeps
+publish intent enabled during ordinary builds, but executes publish transforms
+only for publishing or package generation. Existing projects without this
+property, or with it set to `false`, retain legacy MSIX behavior, including the
+existing Native AOT handling; no project migration is required.
+
+App templates enable trimming and ReadyToRun independently of Debug/Release.
+These are override-friendly defaults: set `PublishTrimmed` or
+`PublishReadyToRun` to `false` in the project or `Directory.Build.props` to opt
+out. ReadyToRun is a startup/size trade-off, not an AOT compatibility check.
+
+For Native AOT, add this to the project's first property group, before the
+publish defaults:
+
+```xml
+<PublishAot>true</PublishAot>
+```
+
+Do not condition it on `Configuration` or enable it only in a publish profile.
+Ordinary builds and Visual Studio F5 use managed code, while retaining AOT/trim
+analyzers and runtime compatibility checks. For example, unsupported
+`DynamicMethod` use should warn during development and throw under managed F5,
+not first fail after native publishing. Native compilation belongs to actual
+publish/package creation. The templates and MSIX build tooling must ship
+together with this separation; older tooling can optimize during F5.
+
+**Release requirement:** publish the supporting MSIX build tools first, then
+update `Microsoft.WindowsAppSDK.Base` and `Microsoft.WindowsAppSDK`, and ship the
+templates last. Standard template package installation requests the latest
+stable SDK available from the configured feeds. Reactor templates instead pin
+Reactor and inherit its SDK dependency, so a compatible Reactor dependency chain
+must also be available before those templates ship. Legacy templates do not
+opt into this behavior and are unchanged.
+
+Base's MSIX dependency supplies the minimum tooling version; it does not
+necessarily select the newest standalone MSIX package. A direct reference that
+downgrades this dependency produces `NU1605`, which the .NET SDK treats as an
+error by default. Generated projects do not add custom version-check targets or
+rewrite package references.
+
+Explicitly pinning an older SDK can still select older tooling without a
+downgrade diagnostic, and developers can suppress NuGet diagnostics. A guaranteed
+minimum SDK at project creation would need enforcement in the template host or
+wizard, including explicit versions, configured feeds, and transitive SDK paths,
+rather than a build target copied into every generated project.
+
+Single-file deployment is a separate opt-in, not implied by Native AOT.
+Generate an unpackaged app and add `PublishSingleFile=true` to the first
+property group. The app templates then enable the MSIX tooling needed for PRI
+generation and default both `SelfContained` (.NET) and
+`WindowsAppSDKSelfContained` (Windows App SDK) to `true`. These are distinct
+deployment settings. Packaged apps do not support single-file deployment.
+The required `IncludeAllContentForSelfExtract=true` means dependencies are
+extracted at startup; this is not a zero-extraction executable.
+
+Publish profiles select architecture/output paths without overriding the
+project's single-file intent. Test the actual published app, including XAML,
+resources, activation, and reflection-dependent code: build-time analyzers do
+not replace publish analysis or runtime testing.
+
+Unit-test projects remain non-trimmed by default. Libraries should opt into
+`IsAotCompatible=true` only after verifying their compatibility, rather than
+setting application publish options. Reactor Debug devtools remain Debug-only;
+test their behavior separately when opting into AOT, which restricts dynamic
+code and hot reload.
+
 ### Unit tests
 
 `winui-unittest` uses `Microsoft.NET.Sdk` with the `MSTest` metapackage and
@@ -378,7 +447,20 @@ launches every template, use the included script:
 ```powershell
 .\dev\Templates\Dotnet\Test-DotnetNewTemplates.ps1                      # full run
 .\dev\Templates\Dotnet\Test-DotnetNewTemplates.ps1 -SkipAppLaunch       # CI-friendly
+.\dev\Templates\Dotnet\Test-PublishOptions.ps1                        # publish defaults and managed AOT diagnostics
 ```
+
+`Test-PublishOptions.ps1` evaluates the app templates and profiles in Debug
+and Release, checks early overrides, and builds/runs a .NET probe using the
+actual template property groups. It verifies AOT/trim diagnostics, design-time
+analyzer inputs, and managed runtime checks, plus the SDK-to-Base-to-MSIX dependency
+floor using isolated NuGet fixtures. These cover compatible transitive resolution,
+newer direct overrides, rejected MSIX/Base downgrades, and the explicitly older SDK
+case that cannot be protected by the dependency floor alone. It does not
+replace generated WinUI startup tests or MSIX tooling's legacy-versus-opt-in
+layout/publish tests. Use
+`-DotnetSdkVersion` and `-TargetFramework` to select an installed SDK and runtime
+independently.
 
 ### Validation Checklist
 
