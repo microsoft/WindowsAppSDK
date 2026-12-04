@@ -214,8 +214,9 @@ int wmain(int argc, wchar_t* argv[])
         std::fwprintf(stderr, L"Expected scenario, runtime, HRESULT, and TAEF connection data; argc=%d\n", argc);
         return static_cast<int>(E_INVALIDARG);
     }
-    // Match URFW_ExeUsingWinAppSDK's TaefInitializeLogging: publish the logger command
-    // for implicit initialization and explicitly connect this process to the parent log.
+    // Like URFW_ExeUsingWinAppSDK, publish remote connection data in <executable-name>_cmd.
+    // WEX reads this variable during initialization; InitializeLogging's string argument
+    // is a log name, not connection data.
     const auto loggerCommand{ WEX::Common::String(WEX::Logging::c_szWexLoggerRemoteConnectionData).Append(argv[4]) };
     if (!::SetEnvironmentVariableW(L"ApplicationDataContextTestApp_cmd", loggerCommand))
     {
