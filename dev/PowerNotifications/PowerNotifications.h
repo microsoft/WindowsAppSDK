@@ -704,32 +704,32 @@ namespace winrt::Microsoft::Windows::System::Power
             }
 
             //Callback forwards
-            static void EnergySaverStatusChanged_Callback(::EnergySaverStatus energySaverStatus)
+            static void CALLBACK EnergySaverStatusChanged_Callback(::EnergySaverStatus energySaverStatus)
             {
                 return Factory()->EnergySaverStatusChanged_Callback(energySaverStatus);
             }
 
-            static void CompositeBatteryStatusChanged_Callback(CompositeBatteryStatus compositeBatteryStatus)
+            static void CALLBACK CompositeBatteryStatusChanged_Callback(CompositeBatteryStatus compositeBatteryStatus)
             {
                 return Factory()->CompositeBatteryStatusChanged_Callback(compositeBatteryStatus);
             }
 
-            static void RemainingDischargeTimeChanged_Callback(ULONGLONG remainingDischargeTime)
+            static void CALLBACK RemainingDischargeTimeChanged_Callback(ULONGLONG remainingDischargeTime)
             {
                 return Factory()->RemainingDischargeTimeChanged_Callback(remainingDischargeTime);
             }
 
-            static void PowerSourceKindChanged_Callback(DWORD powerCondition)
+            static void CALLBACK PowerSourceKindChanged_Callback(DWORD powerCondition)
             {
                 return Factory()->PowerSourceKindChanged_Callback(powerCondition);
             }
 
-            static void DisplayStatusChanged_Callback(DWORD displayStatus)
+            static void CALLBACK DisplayStatusChanged_Callback(DWORD displayStatus)
             {
                 return Factory()->DisplayStatusChanged_Callback(displayStatus);
             }
 
-            static void SystemIdleStatusChanged_Callback()
+            static void CALLBACK SystemIdleStatusChanged_Callback()
             {
                 return Factory()->SystemIdleStatusChanged_Callback();
             }
@@ -739,7 +739,7 @@ namespace winrt::Microsoft::Windows::System::Power
                 return Factory()->EffectivePowerModeChanged_Callback(mode);
             }
 
-            static void UserPresenceStatusChanged_Callback(DWORD userPresenceStatus)
+            static void CALLBACK UserPresenceStatusChanged_Callback(DWORD userPresenceStatus)
             {
                 return Factory()->UserPresenceStatusChanged_Callback(userPresenceStatus);
             }
