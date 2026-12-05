@@ -18,6 +18,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)PowerNotifications.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)UserPresenceStatus.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)PowerEventRegistration.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)EffectivePowerModeVersion.h" />
   </ItemGroup>
   <ItemGroup>
     <Midl Include="$(MSBuildThisFileDirectory)PowerNotifications.idl" />

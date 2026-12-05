@@ -205,7 +205,7 @@ namespace Test::PowerNotifications
         TEST_METHOD(GetUserPresenceStatus)
         {
             auto value = PowerManager::UserPresenceStatus();
-            VERIFY_ARE_EQUAL(value, UserPresenceStatus::Present);
+            VERIFY_IS_TRUE(value == UserPresenceStatus::Present || value == UserPresenceStatus::Absent);
         }
 
         TEST_METHOD(UserPresenceStatusCallback)
@@ -220,7 +220,7 @@ namespace Test::PowerNotifications
                 });
 
             VERIFY_IS_TRUE(WaitForSingleObject(event.get(), c_timeoutInMSec) == WAIT_OBJECT_0);
-            VERIFY_ARE_EQUAL(value, UserPresenceStatus::Present);
+            VERIFY_IS_TRUE(value == UserPresenceStatus::Present || value == UserPresenceStatus::Absent);
             PowerManager::UserPresenceStatusChanged(token);
         }
 

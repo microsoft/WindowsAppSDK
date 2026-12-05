@@ -8,6 +8,8 @@
 #include <Microsoft.Windows.System.Power.PowerManager.g.h>
 #include <frameworkudk\PowerNotificationsPal.h>
 #include <WindowsAppRuntimeInsights.h>
+#include "UserPresenceStatus.h"
+#include "PowerEventRegistration.h"
 
 class PowerNotificationsTelemetry : public wil::TraceLoggingProvider
 {
@@ -235,16 +237,12 @@ namespace winrt::Microsoft::Windows::System::Power
                     PowerNotificationsTelemetry::AddCallbackTrace(fn.name.c_str());
                     auto& eventObj{ fn.event() };
                     std::scoped_lock<std::mutex> lock(m_mutex);
-                    if (!RegisteredForEvents(eventObj))
-                    {
-                        fn.registerListener();
-                    }
-                    return eventObj.add(handler);
+                    return implementation::AddPowerEventHandler(eventObj, handler, fn.registerListener);
                 }
                 catch (std::exception& ex)
                 {
                     PowerNotificationsTelemetry::FailureTrace(fn.name.c_str(), L"AddCallback", ex.what());
-                    throw ex;
+                    throw;
                 }
             }
 
@@ -575,7 +573,7 @@ namespace winrt::Microsoft::Windows::System::Power
             Power::UserPresenceStatus UserPresenceStatus()
             {
                 UpdateValuesIfNecessary(userPresenceStatusFunc);
-                return static_cast<Power::UserPresenceStatus>(m_cachedUserPresenceStatus);
+                return implementation::UserPresenceStatusFromNative(m_cachedUserPresenceStatus);
             }
 
             event_token UserPresenceStatusChanged(const PowerEventHandler& handler)
