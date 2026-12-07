@@ -151,6 +151,11 @@ namespace Test::ApplicationData::Tests
             }
         }
 
+        TEST_METHOD(ContextLocalSettings)
+        {
+            RunScenario(L"settings");
+        }
+
         TEST_METHOD(ConcurrentSettersAndReaders)
         {
             RunScenario(L"concurrent");
