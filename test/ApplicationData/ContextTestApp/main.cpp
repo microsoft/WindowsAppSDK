@@ -3,6 +3,7 @@
 
 #include <Windows.h>
 #include <unknwn.h>
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -16,6 +17,7 @@
 #include <wil/resource.h>
 #include <wil/result_macros.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Microsoft.Windows.Storage.h>
 
@@ -95,6 +97,31 @@ namespace
         ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(c_apiPublisher, L"AnotherProduct"); });
         ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(L"AnotherPublisher", L"AnotherProduct"); });
         CheckContext(explicitStatics, contextStatics, c_apiPublisher, c_apiProduct);
+    }
+
+    // Settings written through the process context must be visible through the explicit overload.
+    void CheckSettings(Storage::IApplicationDataStatics2 const& explicitStatics,
+                       Storage::IApplicationDataStatics3 const& contextStatics)
+    {
+        constexpr PCWSTR containerName{ L"TestApplicationDataContext_Settings" };
+        contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct);
+        auto settings{ contextStatics.GetForUnpackaged().LocalSettings() };
+        auto deleteContainer{ wil::scope_exit([&]() noexcept { try { settings.DeleteContainer(containerName); } CATCH_LOG(); }) };
+
+        std::array<uint8_t, 8192> record{};
+        for (size_t i{}; i < record.size(); ++i)
+        {
+            record[i] = static_cast<uint8_t>(i);
+        }
+        settings.CreateContainer(containerName, Storage::ApplicationDataCreateDisposition::Always)
+            .Values().Insert(L"Record", winrt::Windows::Foundation::PropertyValue::CreateUInt8Array(record));
+
+        const auto values{ explicitStatics.GetForUnpackaged(c_apiPublisher, c_apiProduct).LocalSettings()
+            .CreateContainer(containerName, Storage::ApplicationDataCreateDisposition::Existing).Values() };
+        winrt::com_array<uint8_t> actual;
+        values.Lookup(L"Record").as<winrt::Windows::Foundation::IPropertyValue>().GetUInt8Array(actual);
+        THROW_HR_IF_MSG(E_FAIL, !std::equal(record.begin(), record.end(), actual.begin(), actual.end()),
+                        "Size=%u", actual.size());
     }
 
     void CheckConcurrency(Storage::IApplicationDataStatics2 const& explicitStatics,
@@ -307,6 +334,10 @@ int wmain(int argc, wchar_t* argv[])
             THROW_HR_IF(E_FAIL, !contextStatics.ProductContextForUnpackaged().empty());
             contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct);
             CheckContext(explicitStatics, contextStatics, c_apiPublisher, c_apiProduct);
+        }
+        else if (scenario == L"settings")
+        {
+            CheckSettings(explicitStatics, contextStatics);
         }
         else if (scenario == L"concurrent")
         {
