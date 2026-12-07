@@ -47,18 +47,25 @@ try {
     $sdk = [Version](Invoke-Dotnet @('--version')).Trim()
     $framework = if ($TargetFramework) { $TargetFramework } else { "net$($sdk.Major).0" }
     $optionsPath = Join-Path $workingRoot 'Options.props'
-    $templateRoot = Join-Path $PSScriptRoot 'templates'
+    $templateRoot = Join-Path $workingRoot 'templates'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'templates') -Destination $templateRoot -Recurse
+    $guardPath = Join-Path $templateRoot 'WinAppSdk.Publish.targets'
+    $guardedProjects = @(Get-ChildItem -LiteralPath $templateRoot -Filter 'ProjectTemplate.csproj' -Recurse |
+        Where-Object { $_.Directory.Name -ne 'class-library' })
+    foreach ($project in $guardedProjects) {
+        Copy-Item -LiteralPath $guardPath -Destination (Join-Path $project.Directory.FullName 'Properties\WinAppSdk.Publish.targets')
+    }
     $appProjects = @(Get-ChildItem -LiteralPath $templateRoot -Filter 'ProjectTemplate.csproj' -Recurse |
         Where-Object { $_.Directory.Name -notin @('class-library', 'unit-test') })
     $properties = 'WinAppSdkUseStandardPublishBehavior,PublishAot,PublishTrimmed,PublishReadyToRun,PublishSingleFile,EnableMsixTooling,SelfContained,WindowsAppSDKSelfContained,IncludeAllContentForSelfExtract'
     foreach ($project in $appProjects) {
         foreach ($configuration in @('Debug', 'Release')) {
-            foreach ($mode in @('Default', 'Aot', 'SingleFile', 'OptOut', 'Legacy')) {
+            foreach ($mode in @('Default', 'Aot', 'SingleFile', 'OptOut', 'DisabledMode')) {
                 $options = switch ($mode) {
                     'Aot' { '<PublishAot>true</PublishAot>' }
                     'SingleFile' { '<PublishSingleFile>true</PublishSingleFile>' }
                     'OptOut' { '<PublishTrimmed>false</PublishTrimmed><PublishReadyToRun>false</PublishReadyToRun>' }
-                    'Legacy' { '<WinAppSdkUseStandardPublishBehavior>false</WinAppSdkUseStandardPublishBehavior>' }
+                    'DisabledMode' { '<WinAppSdkUseStandardPublishBehavior>false</WinAppSdkUseStandardPublishBehavior>' }
                     default { '' }
                 }
                 "<Project><PropertyGroup>$options</PropertyGroup></Project>" | Set-Content -LiteralPath $optionsPath
@@ -67,7 +74,7 @@ try {
                     "-p:TargetFramework=$framework-windows10.0.26100.0", '-p:Platform=x64',
                     "-p:Configuration=$configuration", "-getProperty:$properties")
                 $state = (Invoke-Dotnet $arguments | ConvertFrom-Json).Properties
-                Assert-Property $state 'WinAppSdkUseStandardPublishBehavior' $(if ($mode -eq 'Legacy') { 'false' } else { 'true' })
+                Assert-Property $state 'WinAppSdkUseStandardPublishBehavior' 'true'
                 Assert-Property $state 'PublishTrimmed' $(if ($mode -eq 'OptOut') { 'false' } else { 'true' })
                 $expectedReadyToRun = switch ($mode) { 'Aot' { '' } 'OptOut' { 'false' } default { 'true' } }
                 Assert-Property $state 'PublishReadyToRun' $expectedReadyToRun
@@ -92,6 +99,22 @@ try {
     Assert-Property $state 'PublishTrimmed' 'false'
     Assert-Property $state 'PublishReadyToRun' 'true'
 
+    foreach ($project in $guardedProjects) {
+        $arguments = @('msbuild', $project.FullName, '-nologo', '-target:_ValidateWinAppSdkPublishTooling',
+            "-p:DirectoryBuildPropsPath=$optionsPath", '-p:ImportDirectoryBuildTargets=false',
+            "-p:TargetFramework=$framework-windows10.0.26100.0", '-p:Platform=x64')
+        $output = Invoke-Dotnet -Arguments $arguments -ExpectedExitCode 1
+        if ($output -notmatch 'error WASDKPUB001') {
+            throw "$($project.Directory.Name): missing tooling was not rejected."
+        }
+        Invoke-Dotnet ($arguments + '-p:WinAppSdkStandardPublishBehaviorSupported=true') | Out-Null
+        $output = Invoke-Dotnet -Arguments ($arguments + @('-p:WinAppSdkStandardPublishBehaviorSupported=true',
+            '-p:WinAppSdkUseStandardPublishBehavior=false')) -ExpectedExitCode 1
+        if ($output -notmatch 'error WASDKPUB002') {
+            throw "$($project.Directory.Name): global standard-publish opt-out was not rejected."
+        }
+    }
+
     # Exercise the actual template property groups against the .NET SDK, independently of WinUI/XAML compilation.
     [xml]$template = Get-Content -LiteralPath (Join-Path $templateRoot 'blank-app\ProjectTemplate.csproj') -Raw
     $publishGroups = ($template.SelectNodes('/Project/PropertyGroup[PublishTrimmed or @Condition]') |
@@ -106,7 +129,11 @@ try {
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishAot>true</PublishAot>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
 $publishGroups
 </Project>
 "@ | Set-Content -LiteralPath $probePath
@@ -194,6 +221,9 @@ static void TrimUnsafe() { }
         $entries = @{
             "$($package.Id).nuspec" = "<package><metadata><id>$($package.Id)</id><version>$($package.Version)</version><authors>Test</authors><description>Publish tooling regression fixture</description>$dependency</metadata></package>"
         }
+        if ($package.Id -eq 'Microsoft.Windows.SDK.BuildTools.MSIX' -and $package.Version -ne '1.6.0') {
+            $entries["buildTransitive/$($package.Id).targets"] = '<Project><PropertyGroup><WinAppSdkStandardPublishBehaviorSupported>true</WinAppSdkStandardPublishBehaviorSupported></PropertyGroup></Project>'
+        }
         $archive = [System.IO.Compression.ZipFile]::Open((Join-Path $feed "$($package.Id).$($package.Version).nupkg"), 'Create')
         try {
             foreach ($entry in $entries.GetEnumerator()) {
@@ -209,14 +239,23 @@ static void TrimUnsafe() { }
         @{ Name = 'NewerDirectOverride'; DirectId = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Direct = '1.7.11'; Resolved = '1.7.11' },
         @{ Name = 'DowngradedMsix'; DirectId = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Direct = '1.6.0'; Downgrade = $true },
         @{ Name = 'DowngradedBase'; DirectId = 'Microsoft.WindowsAppSDK.Base'; Direct = '88.0.0'; Downgrade = $true },
-        @{ Name = 'PinnedOlderSdk'; Sdk = '98.0.0'; Resolved = '1.6.0' }
+        @{ Name = 'PinnedOlderSdk'; Sdk = '98.0.0'; Resolved = '1.6.0'; Error = 'WASDKPUB001' },
+        @{ Name = 'SuppressedMsixDowngrade'; DirectId = 'Microsoft.Windows.SDK.BuildTools.MSIX'; Direct = '1.6.0'; Resolved = '1.6.0'; NoWarn = 'NU1605'; Error = 'WASDKPUB001' },
+        @{ Name = 'SuppressedBaseDowngrade'; DirectId = 'Microsoft.WindowsAppSDK.Base'; Direct = '88.0.0'; Resolved = '1.6.0'; NoWarn = 'NU1605'; Error = 'WASDKPUB001' },
+        @{ Name = 'MissingTooling'; Sdk = ''; Resolved = ''; Error = 'WASDKPUB001' },
+        @{ Name = 'DisabledMode'; StandardBehavior = 'false'; Error = 'WASDKPUB002' },
+        @{ Name = 'LateDisabledMode'; LateOverride = '<WinAppSdkUseStandardPublishBehavior>false</WinAppSdkUseStandardPublishBehavior>'; Error = 'WASDKPUB002' },
+        @{ Name = 'DesignTimeBeforeRestore'; Sdk = ''; Resolved = ''; DesignTime = 'true' }
     )
     foreach ($case in $cases) {
-        $settings = @{ Sdk = '99.0.0'; DirectId = ''; Direct = ''; Resolved = '1.7.10'; Downgrade = $false }
+        $settings = @{
+            Sdk = '99.0.0'; DirectId = ''; Direct = ''; Resolved = '1.7.10'; Downgrade = $false
+            NoWarn = ''; Error = ''; StandardBehavior = 'true'; LateOverride = ''; DesignTime = 'false'
+        }
         foreach ($key in $case.Keys) { $settings[$key] = $case[$key] }
         $caseDirectory = Join-Path $workingRoot $case.Name
         New-Item -ItemType Directory -Path $caseDirectory | Out-Null
-        $references = "<PackageReference Include=`"Microsoft.WindowsAppSDK`" Version=`"$($settings.Sdk)`" />"
+        $references = if ($settings.Sdk) { "<PackageReference Include=`"Microsoft.WindowsAppSDK`" Version=`"$($settings.Sdk)`" />" } else { '' }
         if ($settings.Direct) {
             $references += "<PackageReference Include=`"$($settings.DirectId)`" Version=`"$($settings.Direct)`" />"
         }
@@ -225,8 +264,13 @@ static void TrimUnsafe() { }
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net$($sdk.Major).0</TargetFramework>
+    <WinAppSdkUseStandardPublishBehavior>$($settings.StandardBehavior)</WinAppSdkUseStandardPublishBehavior>
+    <NoWarn>$($settings.NoWarn)</NoWarn>
+    <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>$references</ItemGroup>
+  <Import Project="$guardPath" />
+  <PropertyGroup>$($settings.LateOverride)</PropertyGroup>
 </Project>
 "@ | Set-Content -LiteralPath $dependencyProject
         $arguments = @('restore', $dependencyProject, '--source', $feed, '--packages', $packages, '-v:quiet')
@@ -239,12 +283,19 @@ static void TrimUnsafe() { }
         }
         else {
             $assets = Get-Content -LiteralPath (Join-Path $caseDirectory 'obj\project.assets.json') -Raw | ConvertFrom-Json
-            if ($assets.libraries.PSObject.Properties.Name -notcontains "Microsoft.Windows.SDK.BuildTools.MSIX/$($settings.Resolved)") {
+            if ($settings.Resolved -and $assets.libraries.PSObject.Properties.Name -notcontains "Microsoft.Windows.SDK.BuildTools.MSIX/$($settings.Resolved)") {
                 throw "$($case.Name): unexpected resolved MSIX version."
+            }
+            $arguments = @('msbuild', $dependencyProject, '-nologo', '-target:PrepareForBuild',
+                "-p:DesignTimeBuild=$($settings.DesignTime)")
+            $expectedExitCode = if ($settings.Error) { 1 } else { 0 }
+            $output = Invoke-Dotnet -Arguments $arguments -ExpectedExitCode $expectedExitCode
+            if ($settings.Error -and $output -notmatch "error $($settings.Error)") {
+                throw "$($case.Name): did not reject incompatible publishing settings:`n$output"
             }
         }
     }
-    Write-Output "Passed template defaults, NuGet dependency floors, and managed AOT inner-loop checks with SDK $sdk targeting $framework."
+    Write-Output "Passed template defaults, required publish mode, tooling downgrade guards, and managed AOT inner-loop checks with SDK $sdk targeting $framework."
 }
 catch {
     Write-Error -ErrorRecord $_ -ErrorAction Continue

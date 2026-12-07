@@ -93,7 +93,7 @@
 
   <!-- Publish Properties -->
   <PropertyGroup>
-    <WinAppSdkUseStandardPublishBehavior Condition="'$(WinAppSdkUseStandardPublishBehavior)' == ''">true</WinAppSdkUseStandardPublishBehavior>
+    <WinAppSdkUseStandardPublishBehavior>true</WinAppSdkUseStandardPublishBehavior>
     <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
     <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(PublishAot)' != 'true'">true</PublishReadyToRun>
   </PropertyGroup>
@@ -103,4 +103,5 @@
     <WindowsAppSDKSelfContained Condition="'$(WindowsAppSDKSelfContained)' == ''">true</WindowsAppSDKSelfContained>
     <IncludeAllContentForSelfExtract Condition="'$(IncludeAllContentForSelfExtract)' == ''">true</IncludeAllContentForSelfExtract>
   </PropertyGroup>
+  <Import Project="Properties\WinAppSdk.Publish.targets" />
 </Project>

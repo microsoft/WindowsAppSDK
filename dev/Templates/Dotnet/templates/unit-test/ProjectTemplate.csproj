@@ -106,8 +106,9 @@
 
   <!-- Publish Properties -->
   <PropertyGroup>
-    <WinAppSdkUseStandardPublishBehavior Condition="'$(WinAppSdkUseStandardPublishBehavior)' == ''">true</WinAppSdkUseStandardPublishBehavior>
+    <WinAppSdkUseStandardPublishBehavior>true</WinAppSdkUseStandardPublishBehavior>
     <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(PublishAot)' != 'true'">true</PublishReadyToRun>
     <PublishTrimmed>False</PublishTrimmed>
   </PropertyGroup>
+  <Import Project="Properties\WinAppSdk.Publish.targets" />
 </Project>

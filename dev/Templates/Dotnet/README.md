@@ -181,7 +181,7 @@ generated `.csproj` afterward.
 
 ### Publishing modes
 
-New app and unit-test templates opt into standard .NET publishing with
+New app and unit-test projects require standard .NET publishing with
 `WinAppSdkUseStandardPublishBehavior=true`. Compatible MSIX tooling keeps
 publish intent enabled during ordinary builds, but executes publish transforms
 only for publishing or package generation. Existing projects without this
@@ -216,17 +216,27 @@ Reactor and inherit its SDK dependency, so a compatible Reactor dependency chain
 must also be available before those templates ship. Legacy templates do not
 opt into this behavior and are unchanged.
 
-Base's MSIX dependency supplies the minimum tooling version; it does not
-necessarily select the newest standalone MSIX package. A direct reference that
-downgrades this dependency produces `NU1605`, which the .NET SDK treats as an
-error by default. Generated projects do not add custom version-check targets or
-rewrite package references.
+Package selection remains unchanged: templates still request latest stable
+packages where applicable and do not add a minimum-version `PackageReference`.
+Both CLI and VSIX distributions include `Properties\WinAppSdk.Publish.targets`
+in each new app/test project. Its build-time validation requires the restored
+MSIX tooling's `WinAppSdkStandardPublishBehaviorSupported=true` contract.
+Tooling predating that contract fails with `WASDKPUB001`, including an older
+explicit SDK or Reactor version, an older direct tooling override, or a
+downgrade with `NU1605` suppressed. No check in the downgraded package itself
+could enforce this requirement, so the guard ships with the project instead.
+This establishes the tooling feature floor before its final release version is
+assigned; record that version here when the supporting package ships.
 
-Explicitly pinning an older SDK can still select older tooling without a
-downgrade diagnostic, and developers can suppress NuGet diagnostics. A guaranteed
-minimum SDK at project creation would need enforcement in the template host or
-wizard, including explicit versions, configured feeds, and transitive SDK paths,
-rather than a build target copied into every generated project.
+The publishing mode is a project requirement, not an override-friendly default.
+`WASDKPUB002` rejects command-line or late-import overrides that disable it.
+Trimming, ReadyToRun, AOT, and single-file deployment remain independently
+configurable. Projects must not remove the validation import to work around an
+incompatible tooling version. Design-time builds skip validation so VS can
+load projects before their first restore.
+
+The file-based Reactor template does not set these publishing defaults and
+remains unchanged, as do class-library, item, and legacy templates.
 
 Single-file deployment is a separate opt-in, not implied by Native AOT.
 Generate an unpackaged app and add `PublishSingleFile=true` to the first
