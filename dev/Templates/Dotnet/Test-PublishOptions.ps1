@@ -47,14 +47,13 @@ try {
     $sdk = [Version](Invoke-Dotnet @('--version')).Trim()
     $framework = if ($TargetFramework) { $TargetFramework } else { "net$($sdk.Major).0" }
     $optionsPath = Join-Path $workingRoot 'Options.props'
-    $templateRoot = Join-Path $workingRoot 'templates'
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'templates') -Destination $templateRoot -Recurse
-    $guardPath = Join-Path $templateRoot 'WinAppSdk.Publish.targets'
+    $templateRoot = Join-Path $PSScriptRoot 'templates'
+    $guardPath = Join-Path $workingRoot 'PublishValidation.targets'
+    [xml]$validationTemplate = Get-Content -LiteralPath (Join-Path $templateRoot 'blank-app\ProjectTemplate.csproj') -Raw
+    $validationTarget = $validationTemplate.SelectSingleNode('/Project/Target[@Name="_ValidateWinAppSdkPublishTooling"]')
+    "<Project>$($validationTarget.OuterXml)</Project>" | Set-Content -LiteralPath $guardPath
     $guardedProjects = @(Get-ChildItem -LiteralPath $templateRoot -Filter 'ProjectTemplate.csproj' -Recurse |
         Where-Object { $_.Directory.Name -ne 'class-library' })
-    foreach ($project in $guardedProjects) {
-        Copy-Item -LiteralPath $guardPath -Destination (Join-Path $project.Directory.FullName 'Properties\WinAppSdk.Publish.targets')
-    }
     $appProjects = @(Get-ChildItem -LiteralPath $templateRoot -Filter 'ProjectTemplate.csproj' -Recurse |
         Where-Object { $_.Directory.Name -notin @('class-library', 'unit-test') })
     $properties = 'WinAppSdkUseStandardPublishBehavior,PublishAot,PublishTrimmed,PublishReadyToRun,PublishSingleFile,EnableMsixTooling,SelfContained,WindowsAppSDKSelfContained,IncludeAllContentForSelfExtract'

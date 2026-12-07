@@ -28,20 +28,16 @@
     <IncludeReactorTemplates Condition="'$(IncludeReactorTemplates)' == ''">true</IncludeReactorTemplates>
     <_ProjectTemplateGitIgnorePaths>content\blank-app\gitignore.txt;content\class-library\gitignore.txt;content\mvvm-app\gitignore.txt;content\navigation-app\gitignore.txt;content\tabview-app\gitignore.txt;content\unit-test\gitignore.txt</_ProjectTemplateGitIgnorePaths>
     <_ProjectTemplateGitIgnorePaths Condition="'$(IncludeReactorTemplates)' == 'true'">$(_ProjectTemplateGitIgnorePaths);content\reactor-blank-app\gitignore.txt;content\reactor-mvu-app\gitignore.txt;content\reactor-navigation-app\gitignore.txt;content\reactor-tabview-app\gitignore.txt</_ProjectTemplateGitIgnorePaths>
-    <_PublishTargetsPaths>content\blank-app\Properties\WinAppSdk.Publish.targets;content\mvvm-app\Properties\WinAppSdk.Publish.targets;content\navigation-app\Properties\WinAppSdk.Publish.targets;content\tabview-app\Properties\WinAppSdk.Publish.targets;content\unit-test\Properties\WinAppSdk.Publish.targets</_PublishTargetsPaths>
-    <_PublishTargetsPaths Condition="'$(IncludeReactorTemplates)' == 'true'">$(_PublishTargetsPaths);content\reactor-blank-app\Properties\WinAppSdk.Publish.targets;content\reactor-mvu-app\Properties\WinAppSdk.Publish.targets;content\reactor-navigation-app\Properties\WinAppSdk.Publish.targets;content\reactor-tabview-app\Properties\WinAppSdk.Publish.targets</_PublishTargetsPaths>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="README.md" />
-    <None Include="templates\**\*" Exclude="templates\**\bin\**;templates\**\obj\**;templates\gitignore.txt;templates\WinAppSdk.Publish.targets;templates\**\.template.config\localize\templatestrings.json"
+    <None Include="templates\**\*" Exclude="templates\**\bin\**;templates\**\obj\**;templates\gitignore.txt;templates\**\.template.config\localize\templatestrings.json"
           Pack="true" PackagePath="content\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Remove="templates\reactor-*\**\*" Condition="'$(IncludeReactorTemplates)' != 'true'" />
     <!-- Shared .gitignore for csproj-based project templates (not item or single-file templates). -->
     <None Include="templates\gitignore.txt" Pack="true"
           PackagePath="$(_ProjectTemplateGitIgnorePaths)" />
-    <None Include="templates\WinAppSdk.Publish.targets" Pack="true"
-          PackagePath="$(_PublishTargetsPaths)" />
   </ItemGroup>
 
   <!-- Return the exact package path so VSIX builds never pick up stale versions. -->

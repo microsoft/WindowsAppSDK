@@ -218,9 +218,10 @@ opt into this behavior and are unchanged.
 
 Package selection remains unchanged: templates still request latest stable
 packages where applicable and do not add a minimum-version `PackageReference`.
-Both CLI and VSIX distributions include `Properties\WinAppSdk.Publish.targets`
-in each new app/test project. Its build-time validation requires the restored
-MSIX tooling's `WinAppSdkStandardPublishBehaviorSupported=true` contract.
+Both CLI and VSIX distributions embed `_ValidateWinAppSdkPublishTooling` in
+each new app/test project file, with no additional targets file or import.
+Its build-time validation requires the restored MSIX tooling's
+`WinAppSdkStandardPublishBehaviorSupported=true` contract.
 Tooling predating that contract fails with `WASDKPUB001`, including an older
 explicit SDK or Reactor version, an older direct tooling override, or a
 downgrade with `NU1605` suppressed. No check in the downgraded package itself
@@ -231,7 +232,7 @@ assigned; record that version here when the supporting package ships.
 The publishing mode is a project requirement, not an override-friendly default.
 `WASDKPUB002` rejects command-line or late-import overrides that disable it.
 Trimming, ReadyToRun, AOT, and single-file deployment remain independently
-configurable. Projects must not remove the validation import to work around an
+configurable. Projects must not remove the validation target to work around an
 incompatible tooling version. Design-time builds skip validation so VS can
 load projects before their first restore.
 
