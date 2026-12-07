@@ -511,10 +511,19 @@ function Test-VsixContainsTemplates {
                     if ($config.tags.type -eq 'project') { $projectCount++ }
                     if ($config.tags.type -eq 'item') { $itemCount++ }
                 }
-                if ($projectCount -eq 0 -or $itemCount -eq 0) {
-                    throw "C# VSIX template package is missing project or item templates: $Path"
+                if ($projectCount -eq 0 -or $itemCount -ne 0) {
+                    throw "C# VSIX template package must contain project templates and exclude JSON item templates: $Path"
                 }
-                Write-Step "Verified C# template NuGet in VSIX: $projectCount project, $itemCount item"
+                $classicItems = @($archive.Entries | Where-Object {
+                    $_.FullName -match '^ItemTemplates/.*\.vstemplate$'
+                })
+                $itemAssets = @($manifestXml.PackageManifest.Assets.Asset | Where-Object {
+                    $_.Type -eq 'Microsoft.VisualStudio.ItemTemplate' -and $_.Path -eq 'ItemTemplates'
+                })
+                if ($classicItems.Count -ne 7 -or $itemAssets.Count -ne 1) {
+                    throw "C# VSIX must contain and register all seven classic item templates: $Path"
+                }
+                Write-Step "Verified C# templates in VSIX: $projectCount JSON project, $($classicItems.Count) classic item"
                 return $true
             }
             finally {
