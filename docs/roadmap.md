@@ -11,8 +11,8 @@ Some functionality will be delivered first as Windows App SDK components. As we 
 
 As your app uses more Windows App SDK functionality it'll be ready for additional targets such as packaging, identity, AppContainer, and other future Windows Editions. Depending on Windows App SDK APIs means we take on the work to keep these APIs working as Windows evolves forward. Staying within the Windows App SDK API surface ensures your app can address the widest range of Windows editions and releases while using up-to-date functionality.
 
-## Road to the next release
+## Release information
 
-Our next WinAppSDK release will be version 1.7, expected to arrive around 25H1. In this release, the main goals are to focus on quality, performance, and a smoother overall user and developer experience.
+For current release notes, preview releases, and release-specific announcements, see [Releases](https://github.com/microsoft/WindowsAppSDK/releases) and [Discussions](https://github.com/microsoft/WindowsAppSDK/discussions).
 
-For more info, please visit [WinAppSDK 1.7 Plans](https://github.com/microsoft/WindowsAppSDK/discussions/4710).
+The [WinAppSDK 1.7 Plans](https://github.com/microsoft/WindowsAppSDK/discussions/4710) discussion remains available as the historical plan for that release.
