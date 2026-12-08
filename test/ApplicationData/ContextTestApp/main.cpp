@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
+#include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -141,16 +143,20 @@ namespace
             paths[i] = explicitStatics.GetForUnpackaged(publishers[i], products[i]).LocalPath();
         }
         paths[count] = explicitStatics.GetForUnpackaged(c_resourcePublisher, c_resourceProduct).LocalPath();
-        const auto checkSnapshot{ [&](bool allowResourceContext)
+        // Every GetForUnpackaged() locks in a context, so all readers must see the same one.
+        std::mutex observedLock;
+        std::set<std::wstring> observed;
+        const auto checkSnapshot{ [&]
         {
             const auto path{ contextStatics.GetForUnpackaged().LocalPath() };
-            const auto candidates{ count + (allowResourceContext ? 1 : 0) };
             bool knownPath{};
-            for (size_t i{}; i < candidates; ++i)
+            for (const auto& candidate : paths)
             {
-                knownPath = knownPath || (path == paths[i]);
+                knownPath = knownPath || (path == candidate);
             }
             THROW_HR_IF_MSG(E_FAIL, !knownPath, "Mixed or stale publisher/product context");
+            const auto lock{ std::unique_lock<std::mutex>(observedLock) };
+            observed.emplace(path.c_str());
         } };
 
         wil::unique_event start;
@@ -186,7 +192,7 @@ namespace
                     }
                     for (size_t read{}; read < 16; ++read)
                     {
-                        checkSnapshot(false);
+                        checkSnapshot();
                     }
                 }
                 catch (...)
@@ -203,7 +209,7 @@ namespace
                     start.wait();
                     for (size_t read{}; read < 64; ++read)
                     {
-                        checkSnapshot(true);
+                        checkSnapshot();
                     }
                 }
                 catch (...)
@@ -230,7 +236,15 @@ namespace
                 THROW_HR_IF(E_FAIL, setterResults[i] != c_alreadyAssigned);
             }
         }
-        THROW_HR_IF_MSG(E_FAIL, winners != 1, "Winners=%zu", winners);
+        THROW_HR_IF_MSG(E_FAIL, winners > 1, "Winners=%zu", winners);
+        if (winners == 0)
+        {
+            // A reader locked in the resource context before any setter ran.
+            CheckContext(explicitStatics, contextStatics, c_resourcePublisher, c_resourceProduct);
+        }
+        const auto finalPath{ contextStatics.GetForUnpackaged().LocalPath() };
+        THROW_HR_IF_MSG(E_FAIL, (observed.size() != 1) || (*observed.begin() != finalPath.c_str()),
+                        "Observed=%zu distinct contexts", observed.size());
     }
 }
 
@@ -292,12 +306,21 @@ int wmain(int argc, wchar_t* argv[])
 
         if ((scenario == L"resources") || (scenario == L"publisher-prefix") || (scenario == L"product-prefix"))
         {
+            // GetForUnpackaged() locks in the resource context for the rest of the process.
+            const PCWSTR resourcePublisher{ scenario == L"publisher-prefix" ? L"Good" : c_resourcePublisher };
+            const PCWSTR resourceProduct{ scenario == L"product-prefix" ? L"Good" : c_resourceProduct };
             explicitStatics.GetForUnpackaged(c_apiPublisher, c_apiProduct);
-            CheckContext(explicitStatics, contextStatics,
-                         scenario == L"publisher-prefix" ? L"Good" : c_resourcePublisher,
-                         scenario == L"product-prefix" ? L"Good" : c_resourceProduct);
-            THROW_HR_IF(E_FAIL, !contextStatics.PublisherContextForUnpackaged().empty());
-            THROW_HR_IF(E_FAIL, !contextStatics.ProductContextForUnpackaged().empty());
+            const auto before{ CheckContext(explicitStatics, contextStatics, resourcePublisher, resourceProduct).LocalPath() };
+            THROW_HR_IF(E_FAIL, contextStatics.PublisherContextForUnpackaged() != resourcePublisher);
+            THROW_HR_IF(E_FAIL, contextStatics.ProductContextForUnpackaged() != resourceProduct);
+            contextStatics.SetContextForUnpackaged(resourcePublisher, resourceProduct);
+            contextStatics.SetContextForUnpackaged();
+            ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct); });
+            ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(resourcePublisher, c_apiProduct); });
+            const auto after{ CheckContext(explicitStatics, contextStatics, resourcePublisher, resourceProduct).LocalPath() };
+            THROW_HR_IF(E_FAIL, after != before);
+            THROW_HR_IF(E_FAIL, contextStatics.PublisherContextForUnpackaged() != resourcePublisher);
+            THROW_HR_IF(E_FAIL, contextStatics.ProductContextForUnpackaged() != resourceProduct);
         }
         else if (scenario == L"resource-set")
         {
@@ -315,14 +338,12 @@ int wmain(int argc, wchar_t* argv[])
         }
         else if (scenario == L"late-set")
         {
-            const auto prior{ CheckContext(explicitStatics, contextStatics, c_resourcePublisher, c_resourceProduct) };
-            const auto priorPath{ prior.LocalPath() };
-            contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct);
-            ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(); });
-            CheckContext(explicitStatics, contextStatics, c_apiPublisher, c_apiProduct);
-            THROW_HR_IF(E_FAIL, prior.LocalPath() != priorPath);
-            const auto independent{ explicitStatics.GetForUnpackaged(c_resourcePublisher, c_resourceProduct) };
-            THROW_HR_IF(E_FAIL, independent.LocalPath() != priorPath);
+            // A Set after GetForUnpackaged() locked in the resource context can't change it.
+            const auto priorPath{ CheckContext(explicitStatics, contextStatics, c_resourcePublisher, c_resourceProduct).LocalPath() };
+            ExpectFailure(c_alreadyAssigned, [&] { contextStatics.SetContextForUnpackaged(c_apiPublisher, c_apiProduct); });
+            contextStatics.SetContextForUnpackaged();
+            const auto path{ CheckContext(explicitStatics, contextStatics, c_resourcePublisher, c_resourceProduct).LocalPath() };
+            THROW_HR_IF(E_FAIL, path != priorPath);
         }
         else if (scenario == L"failure")
         {

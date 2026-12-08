@@ -92,25 +92,26 @@ namespace Microsoft.Windows.Storage
         static ApplicationData GetForUnpackaged(String publisher, String product);
 
         /// Get an instance for the current user using the process's unpackaged context.
-        /// @note API-set context takes precedence over resources in the process executable.
+        /// @note If no context is set, reads the context from resources in the process executable
+        ///       and sets it for the rest of the process lifetime.
         [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
         [method_name("GetDefaultForUnpackaged")]
         static ApplicationData GetForUnpackaged();
 
-        /// Set the process's unpackaged publisher and product. Repeating the same values succeeds.
-        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
-        static void SetContextForUnpackaged(String publisher, String product);
-
         /// Set the process's unpackaged context from resources in the process executable.
         [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
-        [method_name("SetDefaultContextForUnpackaged")]
         static void SetContextForUnpackaged();
 
-        /// Get the explicitly set publisher, or an empty string if no context has been set.
+        /// Set the process's unpackaged publisher and product. Repeating the same values succeeds.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        [method_name("SetContextForUnpackagedWithPublisherAndProduct")]
+        static void SetContextForUnpackaged(String publisher, String product);
+
+        /// Get the process's unpackaged publisher, or an empty string if no context has been set.
         [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
         static String PublisherContextForUnpackaged { get; };
 
-        /// Get the explicitly set product, or an empty string if no context has been set.
+        /// Get the process's unpackaged product, or an empty string if no context has been set.
         [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
         static String ProductContextForUnpackaged { get; };
 
