@@ -50,6 +50,7 @@ namespace winrt::Microsoft::Windows::Storage::implementation
         static void _VerifyPublisher(winrt::hstring const& string);
         static void _VerifyProduct(winrt::hstring const& string);
         static void GetUnpackagedContextFromResource(winrt::hstring& publisher, winrt::hstring& product);
+        static void _StoreUnpackagedContext(winrt::hstring const& publisher, winrt::hstring const& product);
 
     private:
         static std::mutex s_unpackagedContextLock;

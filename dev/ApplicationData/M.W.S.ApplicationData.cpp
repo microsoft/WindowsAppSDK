@@ -157,8 +157,30 @@ namespace winrt::Microsoft::Windows::Storage::implementation
         if (publisher.empty() || product.empty())
         {
             GetUnpackagedContextFromResource(publisher, product);
+            _VerifyPublisher(publisher);
+            _VerifyProduct(product);
+
+            // Lock in the resource context for the rest of the process. If another thread set
+            // the context since we checked, use its values instead.
+            const auto lock{ std::unique_lock<std::mutex>(s_unpackagedContextLock) };
+            if (s_unpackagedPublisher.empty() || s_unpackagedProduct.empty())
+            {
+                _StoreUnpackagedContext(publisher, product);
+            }
+            publisher = s_unpackagedPublisher;
+            product = s_unpackagedProduct;
         }
         return GetForUnpackaged(publisher, product);
+    }
+    void ApplicationData::_StoreUnpackagedContext(winrt::hstring const& publisher, winrt::hstring const& product)
+    {
+        // Caller holds s_unpackagedContextLock.
+        // Retain the module so releasing factories cannot reset the process's set-once context.
+        static wil::winrt_module_reference moduleReference;
+        auto resetPublisher{ wil::scope_exit([] { s_unpackagedPublisher.clear(); }) };
+        s_unpackagedPublisher = publisher;
+        s_unpackagedProduct = product;
+        resetPublisher.release();
     }
     void ApplicationData::GetUnpackagedContextFromResource(winrt::hstring& publisher, winrt::hstring& product)
     {
@@ -192,13 +214,7 @@ namespace winrt::Microsoft::Windows::Storage::implementation
         {
             return;
         }
-
-        // Retain the module so releasing factories cannot reset the process's set-once context.
-        static wil::winrt_module_reference moduleReference;
-        auto resetPublisher{ wil::scope_exit([] { s_unpackagedPublisher.clear(); }) };
-        s_unpackagedPublisher = publisher;
-        s_unpackagedProduct = product;
-        resetPublisher.release();
+        _StoreUnpackagedContext(publisher, product);
     }
     winrt::hstring ApplicationData::PublisherContextForUnpackaged()
     {
