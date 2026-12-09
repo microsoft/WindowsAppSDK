@@ -37,7 +37,7 @@ namespace winrt::Microsoft::Windows::ApplicationModel::implementation
         {
             return false;
         }
-        return ::IsPackageFeatureSupported(static_cast<::PackageFeature>(feature));
+        return ::WindowsAppRuntime_IsPackageFeatureSupported(static_cast<::PackageFeature>(feature));
     }
     hstring Package::GetFilePath(hstring const& filename)
     {
