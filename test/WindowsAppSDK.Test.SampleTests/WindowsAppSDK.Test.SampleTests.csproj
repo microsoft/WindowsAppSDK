@@ -12,9 +12,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.CsWinRT" Version="$(MicrosoftWindowsCsWinRTv3PackageVersion)" Condition="$(TargetFramework.StartsWith('net11.0'))" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.4.0" />
-    <PackageReference Include="Microsoft.Taef" Version="10.75.221207001" Condition="!$(TargetFramework.StartsWith('net11.0'))" />
-    <!-- TAEF build that supports CsWinRT 3.0's generic attributes. -->
-    <PackageReference Include="Microsoft.Taef" Version="11.0.261015001-cswinrt3Attributes" Condition="$(TargetFramework.StartsWith('net11.0'))" />
+    <PackageReference Include="Microsoft.Taef" Version="$(MicrosoftTaefVersion)" />
     <PackageReference Include="Microsoft.Windows.Apps.Test" Version="1.0.181205002" />
   </ItemGroup>
 
