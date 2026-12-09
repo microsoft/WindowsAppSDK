@@ -3,6 +3,8 @@
 
 #include "pch.h"
 
+#include <WindowsAppRuntimeInsights.h>
+
 #include <Microsoft.Utf8.h>
 
 #include "WindowsAppRuntime.VersionInfo.h"
@@ -88,7 +90,7 @@ private:
     static wil::unique_hmodule LoadResourceModule(bool required)
     {
         const PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
-        wil::unique_hmodule resourceDllHandle(::LoadLibraryW(c_resourceDllName));
+        wil::unique_hmodule resourceDllHandle{ ::Microsoft::WindowsAppRuntime::Insights::details::LoadResourceModule() };
         if (!resourceDllHandle)
         {
             const auto lastError{ ::GetLastError() };
