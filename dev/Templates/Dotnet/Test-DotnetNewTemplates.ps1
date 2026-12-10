@@ -823,7 +823,8 @@ function Get-LatestOfficialWasdkVersion {
 try {
     $repoRoot = (Resolve-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..')).Path
     $templateProject = Join-Path -Path $repoRoot -ChildPath 'dev\Templates\Dotnet\WinAppSdk.CSharp.DotnetNewTemplates.csproj'
-    $tempBase = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath 'DotnetNewTemplateValidation'
+    # MakePRI cannot resolve long package paths containing parent-directory segments.
+    $tempBase = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath 'WASDK'
     $workingRoot = Join-Path -Path $tempBase -ChildPath ([Guid]::NewGuid().ToString('N'))
 
     if (Test-Path -Path $workingRoot) {
