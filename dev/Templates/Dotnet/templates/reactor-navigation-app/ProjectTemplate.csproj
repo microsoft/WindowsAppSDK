@@ -103,7 +103,7 @@
     <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
     <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(PublishAot)' != 'true'">true</PublishReadyToRun>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true' and '$(WindowsPackageType)' == 'None'">
     <EnableMsixTooling>true</EnableMsixTooling>
     <SelfContained Condition="'$(SelfContained)' == ''">true</SelfContained>
     <WindowsAppSDKSelfContained Condition="'$(WindowsAppSDKSelfContained)' == ''">true</WindowsAppSDKSelfContained>
@@ -118,5 +118,8 @@
     <Error Code="WASDKPUB002"
            Condition="'$(WinAppSdkUseStandardPublishBehavior)' != 'true'"
            Text="This project's publishing defaults require WinAppSdkUseStandardPublishBehavior=true. Remove the override that disables standard publishing behavior." />
+    <Error Code="WASDKPUB003"
+           Condition="'$(PublishSingleFile)' == 'true' and '$(WindowsPackageType)' != 'None'"
+           Text="PublishSingleFile is supported only for unpackaged templates. Use --packaging Unpackaged or disable PublishSingleFile." />
   </Target>
 </Project>

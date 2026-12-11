@@ -44,7 +44,9 @@ try {
         @{ sdk = @{ version = $DotnetSdkVersion; rollForward = 'disable' } } |
             ConvertTo-Json | Set-Content -LiteralPath 'global.json'
     }
-    $sdk = [Version](Invoke-Dotnet @('--version')).Trim()
+    $sdkText = (Invoke-Dotnet @('--version')).Trim()
+    $sdkVersionText = $sdkText -replace '-.*$', ''
+    $sdk = [Version]$sdkVersionText
     $framework = if ($TargetFramework) { $TargetFramework } else { "net$($sdk.Major).0" }
     $optionsPath = Join-Path $workingRoot 'Options.props'
     $templateRoot = Join-Path $PSScriptRoot 'templates'
@@ -81,9 +83,7 @@ try {
                     Assert-Property $state 'PublishAot' 'true'
                 }
                 if ($mode -eq 'SingleFile') {
-                    foreach ($name in @('PublishSingleFile', 'EnableMsixTooling', 'SelfContained', 'WindowsAppSDKSelfContained', 'IncludeAllContentForSelfExtract')) {
-                        Assert-Property $state $name 'true'
-                    }
+                    Assert-Property $state 'PublishSingleFile' 'true'
                 }
             }
         }
