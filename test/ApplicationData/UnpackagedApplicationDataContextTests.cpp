@@ -26,6 +26,32 @@ namespace Test::ApplicationData::Tests
             return true;
         }
 
+        TEST_METHOD_SETUP(MethodSetup)
+        {
+            DeleteResources_Registry();
+            return true;
+        }
+
+        TEST_METHOD_CLEANUP(MethodCleanup)
+        {
+            DeleteResources_Registry();
+            return true;
+        }
+
+        void DeleteResources_Registry()
+        {
+            constexpr PCWSTR regkey{ L"SOFTWARE\\Classes\\Local Settings\\Software\\TestApplicationDataContext_ApiPublisher" };
+            const auto hr{ HRESULT_FROM_WIN32(::RegDeleteTreeW(HKEY_CURRENT_USER, regkey)) };
+            if (!wil::reg::is_registry_not_found(hr))
+            {
+                VERIFY_SUCCEEDED(hr, WEX::Common::String().Format(L"RegDeleteTreeW HKCU\\%s", regkey));
+            }
+            wil::unique_hkey key;
+            const auto openResult{ wil::reg::open_unique_key_nothrow(HKEY_CURRENT_USER, regkey, key, wil::reg::key_access::readwrite) };
+            VERIFY_IS_TRUE(wil::reg::is_registry_not_found(openResult),
+                WEX::Common::String().Format(L"HKCU\\%s should not exist; open returned 0x%08X", regkey, openResult));
+        }
+
         struct ContextResource
         {
             PCWSTR name;
