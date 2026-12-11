@@ -1,0 +1,16 @@
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<Project DefaultTargets="Test" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <AppxManifest Include="$(TestManifest)" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)DeploymentManagerDefaults.proj">
+      <TrustLevel>$(PackagingTrustLevel)</TrustLevel>
+      <AdditionalProperties>TestManifest=$(ChildManifest)</AdditionalProperties>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(NuSpecsPath)\Microsoft.WindowsAppSDK.DeploymentManagerCommon.targets" />
+  <Target Name="AssignProjectConfiguration" />
+  <Target Name="Test" DependsOnTargets="AssignProjectConfiguration">
+    <MSBuild Projects="@(ProjectReference)" Targets="Test" RemoveProperties="TestManifest"
+        Properties="NuSpecsPath=$(NuSpecsPath);TestLanguage=$(TestLanguage);ExpectedInitialize=$(ExpectedInitialize);ExpectedMacro=$(ExpectedMacro)" />
+  </Target>
+</Project>
