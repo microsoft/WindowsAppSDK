@@ -26,7 +26,9 @@ namespace winrt::Microsoft::Windows::PushNotifications::implementation
                                                                     INotificationManagerDeserializer>
     {
         PushNotificationManager();
-        ~PushNotificationManager();
+        // Deliberately no destructor that unregisters: COM's final CoUninitialize can release the last reference, and
+        // activating the Long Running Process from there crashes. The Long Running Process evicts a foreground sink once
+        // delivering to it fails, as it does for apps that exit without calling Unregister().
         static bool IsSupported();
         static winrt::Microsoft::Windows::PushNotifications::PushNotificationManager Default();
         static winrt::Windows::Foundation::IInspectable PushDeserialize(winrt::Windows::Foundation::Uri const& uri);
