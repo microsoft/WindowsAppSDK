@@ -8,9 +8,9 @@ trigger: none
 
 parameters:
 - name: WindowsAppSDKVersion
-  displayName: 'WindowsAppSDK version for template validation (* = latest stable)'
+  displayName: 'WindowsAppSDK version for template validation (default pinned floor)'
   type: string
-  default: '*'
+  default: '1.8.260317003'
 
 # Shared variable templates:
 #   - Foundation-TestConfig: test matrices reused from the main pipeline.
