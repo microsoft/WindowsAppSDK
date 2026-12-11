@@ -7,6 +7,7 @@
 #include <wil/win32_helpers.h>
 #include <winrt/Windows.ApplicationModel.Background.h> // we need this for BackgroundTask APIs
 #include "WindowsAppRuntime.Test.AppModel.h"
+#include <MddWin11.h>
 
 using namespace winrt;
 using namespace winrt::Microsoft::Windows::AppLifecycle;
@@ -315,8 +316,35 @@ std::string unitTestNameFromLaunchArguments(const ILaunchActivatedEventArgs& lau
     return unitTestName;
 }
 
-int main() try
+// Mirrors an unpackaged app that registers and uninitializes COM without calling Unregister(): COM's final
+// CoUninitialize releases the PushNotificationManager, and the process must still exit cleanly.
+int RegisterAndUninitializeCom()
 {
+    // Initialize COM before anything else can create an implicit MTA that would outlive CoUninitialize.
+    THROW_IF_FAILED(::CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    {
+        ::Test::Bootstrap::SetupBootstrap();
+        // Windows 11's dynamic dependencies have no Main package; TestInitialize fails fast if given one there.
+        PCWSTR mainPackageFamilyName{ MddCore::Win11::IsSupported() ? nullptr : ::Test::Bootstrap::TP::WindowsAppRuntimeMain::c_PackageFamilyName };
+        WindowsAppRuntime::VersionInfo::TestInitialize(::Test::Bootstrap::TP::WindowsAppRuntimeFramework::c_PackageFamilyName, mainPackageFamilyName);
+        auto scope_exit = wil::scope_exit([] {
+            ::WindowsAppRuntime::VersionInfo::TestShutdown();
+            ::Test::Bootstrap::CleanupBootstrap();
+            });
+
+        PushNotificationManager::Default().Register();
+    }
+    ::CoUninitialize();
+    return 0;
+}
+
+int main(int argc, char* argv[]) try
+{
+    if ((argc == 2) && (std::string_view{ argv[1] } == "RegisterAndUninitializeCom"))
+    {
+        return RegisterAndUninitializeCom();
+    }
+
     bool testResult = false;
     ::Test::Bootstrap::SetupBootstrap();
 
