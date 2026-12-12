@@ -5,6 +5,10 @@ parameters:
 - name: "SignOutput"
   type: boolean
   default: false
+# Opt in only when signing and package producers use the matching test identity.
+- name: UseTestSigning
+  type: boolean
+  default: false
 - name: runApiScan
   type: boolean
   default: true
@@ -89,6 +93,11 @@ steps:
     slnDirectory: $(Build.SourcesDirectory)
     includeUCRT: false
     platform: $(buildPlatform)
+
+- ${{ if and(parameters.UseTestSigning, not(parameters.IsOfficial), parameters.SignOutput) }}:
+  - powershell: |
+      Write-Host '##vso[task.setvariable variable=WindowsAppSDKRuntimePublisherId]125rzkzqaqjwj'
+    displayName: 'Select test runtime publisher identity'
 
 - task: PowerShell@2
   name: BuildFoundation

@@ -5,12 +5,13 @@
 
 #include <map>
 #include <string>
+#include <WindowsAppRuntime.Identity.h>
 
 #define WINDOWSAPPRUNTIME_PACKAGE_NAME_PREFIX                       L"Microsoft.WindowsAppRuntime"
 #define WINDOWSAPPRUNTIME_PACKAGE_NAME_DDLMPREFIX                   L"Microsoft.WinAppRuntime"
 #define WINDOWSAPPRUNTIME_PACKAGE_NAME_MAINPREFIX                   L"MicrosoftCorporationII.WinAppRuntime"
 #define WINDOWSAPPRUNTIME_PACKAGE_NAME_SINGLETONPREFIX              L"MicrosoftCorporationII.WinAppRuntime"
-#define WINDOWSAPPRUNTIME_PACKAGE_PUBLISHERID                       L"8wekyb3d8bbwe"
+#define WINDOWSAPPRUNTIME_PACKAGE_PUBLISHERID                       WINDOWSAPPRUNTIME_IDENTITY_PUBLISHERID_W
 #define WINDOWSAPPRUNTIME_PACKAGE_NAME_DELIMETER                    L"_"
 #define WINDOWSAPPRUNTIME_PACKAGE_SUBTYPENAME_DELIMETER             L"."
 #define WINDOWSAPPRUNTIME_PACKAGE_NAME_SUFFIX                       WINDOWSAPPRUNTIME_PACKAGE_NAME_DELIMETER WINDOWSAPPRUNTIME_PACKAGE_PUBLISHERID
