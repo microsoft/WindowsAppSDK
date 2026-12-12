@@ -90,6 +90,11 @@ steps:
     includeUCRT: false
     platform: $(buildPlatform)
 
+- ${{ if and(not(parameters.IsOfficial), parameters.SignOutput) }}:
+  - powershell: |
+      Write-Host '##vso[task.setvariable variable=WindowsAppSDKRuntimePublisherId]125rzkzqaqjwj'
+    displayName: 'Select test runtime publisher identity'
+
 - task: PowerShell@2
   name: BuildFoundation
   inputs:
