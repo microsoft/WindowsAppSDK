@@ -204,12 +204,36 @@ int main()
             succeeded = true;
         }
     }
+    else if (kind == ExtendedActivationKind::AppNotification)
+    {
+        if (!args.Data())
+        {
+            // A missing notification manager is represented by null activation data.
+            SignalPhase(c_testNotificationWithoutRegisterPhaseEventName);
+            succeeded = true;
+
+            std::wstring commandLine{ GetCommandLine() };
+            if (commandLine.find(L"/ReceiveAppNotificationRedirect") != std::wstring::npos)
+            {
+                succeeded = AppNotificationRedirectTestSucceeded();
+            }
+            else if (commandLine.find(L"/RedirectAppNotification") != std::wstring::npos)
+            {
+                succeeded = SingleInstanceTestSucceeded(args);
+            }
+        }
+    }
     else if (kind == ExtendedActivationKind::Push)
     {
         if (args.Data() != nullptr)
         {
             // Signal event that the was correctly activated through push.
             SignalPhase(c_testPushPhaseEventName);
+            succeeded = true;
+        }
+        else
+        {
+            SignalPhase(c_testNotificationWithoutRegisterPhaseEventName);
             succeeded = true;
         }
     }

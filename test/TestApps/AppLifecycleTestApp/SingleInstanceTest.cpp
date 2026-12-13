@@ -29,6 +29,43 @@ void OnActivated(const winrt::Windows::Foundation::IInspectable&, const AppActiv
     g_activated.SetEvent();
 }
 
+bool AppNotificationRedirectTestSucceeded()
+{
+    g_activated.create();
+
+    auto keyInstance = AppInstance::FindOrRegisterForKey(c_testInstanceRedirectedPhaseEventName);
+    if (!keyInstance)
+    {
+        return false;
+    }
+
+    if (keyInstance.IsCurrent())
+    {
+        auto token = keyInstance.Activated(auto_revoke, [](const auto&, const AppActivationArguments& redirectedArgs)
+            {
+                // This process did not register a notification manager, so the redirected
+                // notification data must remain null rather than dereferencing a null interface.
+                if (redirectedArgs.Kind() == ExtendedActivationKind::AppNotification && !redirectedArgs.Data())
+                {
+                    SignalPhase(c_testNotificationRedirectedPhaseEventName);
+                    g_activated.SetEvent();
+                }
+                else
+                {
+                    SignalPhase(c_testFailureEventName);
+                }
+            });
+
+        SignalPhase(c_testNotificationRedirectRegisteredPhaseEventName);
+
+        // Keep the single-instance registration and Activated handler alive until the redirect arrives.
+        WaitForActivations().get();
+        return true;
+    }
+
+    return false;
+}
+
 bool SingleInstanceTestSucceeded(const AppActivationArguments& args)
 {
     g_activated.create();

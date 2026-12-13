@@ -22,6 +22,9 @@ static const std::wstring c_testRequestRestartNowRestartedPhaseEventName = L"Win
 static const std::wstring c_testRequestRestartNowRestartedPhasePackagedEventName = L"WindowsAppRuntimeTestRequestRestartNowRestartedPhasePackagedEventName";
 
 static const std::wstring c_testPushPhaseEventName = L"WindowsAppRuntimeTestPushPhaseEventName";
+static const std::wstring c_testNotificationWithoutRegisterPhaseEventName = L"WindowsAppRuntimeTestNotificationWithoutRegisterPhaseEventName";
+static const std::wstring c_testNotificationRedirectedPhaseEventName = L"WindowsAppRuntimeTestNotificationRedirectedPhaseEventName";
+static const std::wstring c_testNotificationRedirectRegisteredPhaseEventName = L"WindowsAppRuntimeTestNotificationRedirectRegisteredPhaseEventName";
 inline IID c_remoteId = winrt::guid("A7652901-313C-4EFA-A303-95C371A00DAB");
 
 #ifndef WIDEN2

@@ -564,8 +564,13 @@ namespace winrt::Microsoft::Windows::AppLifecycle::implementation
             }
         }
 
-        // All scenarios should just be marked as Launch.
-        if (data == nullptr)
+        // Notification activation args are optional when the app did not register a notification
+        // manager. Preserve the notification kind and null data so callers can handle that case.
+        bool const isNotificationActivation{ kind == ExtendedActivationKind::Push ||
+            kind == ExtendedActivationKind::AppNotification };
+
+        // All other scenarios should just be marked as Launch.
+        if (data == nullptr && !isNotificationActivation)
         {
             kind = ExtendedActivationKind::Launch;
             data = make<LaunchActivatedEventArgs>(commandLine.c_str());

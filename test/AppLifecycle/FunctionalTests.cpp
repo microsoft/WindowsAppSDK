@@ -238,6 +238,32 @@ namespace Test::AppLifecycle
             WaitForEvent(event, m_failed);
         }
 
+        TEST_METHOD(GetActivatedEventArgsForNotificationWithoutRegister_Win32)
+        {
+            // A notification launch must report null Data when the app never called Register().
+            auto event = CreateTestEvent(c_testNotificationWithoutRegisterPhaseEventName);
+            Execute(L"AppLifecycleTestApp.exe", L"----AppNotificationActivated:", g_deploymentDir);
+            WaitForEvent(event, m_failed);
+        }
+
+        TEST_METHOD(RedirectAppNotificationWithoutRegister_Win32)
+        {
+            auto registeredEvent = CreateTestEvent(c_testNotificationRedirectRegisteredPhaseEventName);
+            auto redirectedEvent = CreateTestEvent(c_testNotificationRedirectedPhaseEventName);
+
+            // This process receives the decoded notification activation with null Data.
+            auto receivingProcess = Execute(L"AppLifecycleTestApp.exe", L"/ReceiveAppNotificationRedirect ----AppNotificationActivated:", g_deploymentDir);
+            WaitForEvent(registeredEvent, m_failed);
+
+            // A second process decodes the same notification kind and null Data. It redirects that
+            // activation to the first process, whose UnmarshalArguments must not dereference null.
+            auto redirectingProcess = Execute(L"AppLifecycleTestApp.exe", L"/RedirectAppNotification ----AppNotificationActivated:", g_deploymentDir);
+            WaitForEvent(redirectedEvent, m_failed);
+
+            receivingProcess.wait();
+            redirectingProcess.wait();
+        }
+
         TEST_METHOD(GetActivatedEventArgsForStartup_Win32)
         {
             // Create a named event for communicating with test app.

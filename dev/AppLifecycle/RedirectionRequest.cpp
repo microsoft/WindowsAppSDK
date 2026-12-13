@@ -18,7 +18,7 @@ namespace winrt::Microsoft::Windows::AppLifecycle::implementation
     {
         auto internalArgs = args.Data().try_as<IInternalValueMarshalable>();
         bool supportInternalValueMarshaling = (internalArgs != nullptr);
-        
+
         ULONG streamSize{ 0 };
         std::wstring uri;
         com_ptr<::IUnknown> unk{ args.as<::IUnknown>() };
@@ -29,6 +29,14 @@ namespace winrt::Microsoft::Windows::AppLifecycle::implementation
             uri = internalArgs->Serialize().AbsoluteUri().c_str();
 
             // Ensure supportInternalValueMarshaling's data is accounted for in the size.
+            streamSize = static_cast<ULONG>((uri.length() + 1) * sizeof(wchar_t));
+        }
+        else if (!args.Data() && (args.Kind() == ExtendedActivationKind::Push || args.Kind() == ExtendedActivationKind::AppNotification))
+        {
+            // A notification activation can have null data when its manager was never registered.
+            // Encode the contract id so redirection preserves the notification kind and null data.
+            uri = GenerateEncodedLaunchUri(L"App", args.Kind() == ExtendedActivationKind::Push ? c_pushContractId : c_appNotificationContractId);
+            supportInternalValueMarshaling = true;
             streamSize = static_cast<ULONG>((uri.length() + 1) * sizeof(wchar_t));
         }
         else
@@ -89,7 +97,15 @@ namespace winrt::Microsoft::Windows::AppLifecycle::implementation
             ExtendedActivationKind kind;
             winrt::Windows::Foundation::IInspectable args;
             std::tie(kind, args) = DecodeActivatedEventArgs(winrt::Windows::Foundation::Uri{ uri_data });
-            return make<AppActivationArguments>(args.as<IActivatedEventArgs>());
+            // Notification activation data can legitimately be null when the app did not register
+            // a notification manager. Preserve the decoded kind instead of dereferencing null.
+            // Other missing activation data still falls back to Launch.
+            if (!args && kind != ExtendedActivationKind::Push && kind != ExtendedActivationKind::AppNotification)
+            {
+                kind = ExtendedActivationKind::Launch;
+            }
+
+            return make<AppActivationArguments>(kind, args);
         }
         else
         {
