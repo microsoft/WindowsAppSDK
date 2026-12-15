@@ -11,7 +11,7 @@
 
     <Target Name="GenerateDeploymentManagerCpp">
         <ItemGroup>
-            <ClCompile Include="$(MSBuildThisFileDirectory)..\..\include\DeploymentManagerAutoInitializer.cpp">
+            <ClCompile Include="$(MSBuildThisFileDirectory)..\..\include\DeploymentManagerAutoInitializer.cpp" Condition="'$(WindowsAppSdkDeploymentManagerInitialize)'=='true'">
                 <PrecompiledHeader>NotUsing</PrecompiledHeader>
             </ClCompile>
         </ItemGroup>
