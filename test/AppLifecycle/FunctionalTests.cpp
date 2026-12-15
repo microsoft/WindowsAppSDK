@@ -260,8 +260,9 @@ namespace Test::AppLifecycle
             auto redirectingProcess = Execute(L"AppLifecycleTestApp.exe", L"/RedirectAppNotification ----AppNotificationActivated:", g_deploymentDir);
             WaitForEvent(redirectedEvent, m_failed);
 
-            receivingProcess.wait();
-            redirectingProcess.wait();
+            // Both processes should exit on their own; don't hang the test if one doesn't.
+            VERIFY_ARE_EQUAL(WaitForSingleObject(receivingProcess.get(), c_phaseTimeout), static_cast<DWORD>(WAIT_OBJECT_0));
+            VERIFY_ARE_EQUAL(WaitForSingleObject(redirectingProcess.get(), c_phaseTimeout), static_cast<DWORD>(WAIT_OBJECT_0));
         }
 
         TEST_METHOD(GetActivatedEventArgsForStartup_Win32)
