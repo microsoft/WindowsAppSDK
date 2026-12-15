@@ -16,7 +16,8 @@ namespace winrt::Microsoft::Windows::AppLifecycle::implementation
 
     void RedirectionRequest::MarshalArguments(Microsoft::Windows::AppLifecycle::AppActivationArguments const& args)
     {
-        auto internalArgs = args.Data().try_as<IInternalValueMarshalable>();
+        auto data = args.Data();
+        auto internalArgs = data ? data.try_as<IInternalValueMarshalable>() : nullptr;
         bool supportInternalValueMarshaling = (internalArgs != nullptr);
 
         ULONG streamSize{ 0 };

@@ -87,9 +87,12 @@ namespace winrt::Microsoft::Windows::AppLifecycle::implementation
     {
         auto [kind, data] = DecodeActivatedEventArgs(args.Uri());
 
-        // Let the caller args pass through if nothing was determined here.
-        if (data == nullptr)
+        // Notification activation args are null when the app did not register a notification
+        // manager. Keep the notification kind with null data instead of replacing it with the
+        // surrounding protocol args, so callers can handle the documented "null args" result.
+        if (data == nullptr && kind != ExtendedActivationKind::Push && kind != ExtendedActivationKind::AppNotification)
         {
+            // Let the caller args pass through if nothing was determined here.
             data = args;
         }
 
