@@ -34,6 +34,12 @@
     <PreferredToolArchitecture>x64</PreferredToolArchitecture>
   </PropertyGroup>
 
+  <ItemDefinitionGroup Condition="'$(WindowsAppSDKRuntimePublisherId)' != ''">
+    <ClCompile>
+      <PreprocessorDefinitions>WINDOWSAPPRUNTIME_IDENTITY_PUBLISHERID_W=L&quot;$(WindowsAppSDKRuntimePublisherId)&quot;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
   <!-- A linked ARM64EC image carries PE machine type AMD64 (0x8664) by design so the x64 emulator
        can load it; only its object files are marked ARM64EC (0xA641). ResolveAssemblyReference
        compares that AMD64 value against $(ProcessorArchitecture) via System.Reflection.ProcessorArchitecture,
