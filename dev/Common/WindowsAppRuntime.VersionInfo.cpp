@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation and Contributors.
+﻿// Copyright (c) Microsoft Corporation and Contributors.
 // Licensed under the MIT License.
 
 #include "pch.h"
@@ -90,8 +90,18 @@ private:
     static wil::unique_hmodule LoadResourceModule(bool required)
     {
         const PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
-        HMODULE module{ ::GetModuleHandleW(L"Microsoft.WindowsAppRuntime.dll") };
-        THROW_LAST_ERROR_IF_NULL_MSG(module, "Unable to get Windows App Runtime module");
+        HMODULE module{};
+        if (!::GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<PCWSTR>(&LoadResourceModule),
+            &module))
+        {
+            if (!required)
+            {
+                return {};
+            }
+            THROW_LAST_ERROR_MSG("Unable to get Windows App Runtime module");
+        }
 
         auto resourceDllPath{ wil::GetModuleFileNameW<std::wstring>(module) };
         const auto filenameOffset{ resourceDllPath.find_last_of(L"\\\\/") };

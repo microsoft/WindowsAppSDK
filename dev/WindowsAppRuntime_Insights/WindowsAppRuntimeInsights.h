@@ -12,8 +12,7 @@
 #endif
 
 #include <wil/resource.h>
-#include <wil/stl.h>
-#include <wil/win32_helpers.h>
+#include <strsafe.h>
 #include <string>
 #include <appmodel.h>
     namespace Microsoft::WindowsAppRuntime::Insights
@@ -33,12 +32,6 @@
         static std::string WindowsAppRuntimeVersion()
         {
             const uint32_t c_versionResourceId{ 10000 };
-            // Bootstrap starts its initialize activity before it loads the runtime.
-            // Leave an unavailable value uncached so a later activity can resolve it.
-            if (!::GetModuleHandleW(L"Microsoft.WindowsAppRuntime.dll"))
-            {
-                return {};
-            }
             static std::string version{ LoadStringFromResource(c_versionResourceId) };
             return version;
         }
@@ -46,10 +39,6 @@
         static std::string WindowsAppRuntimeChannel()
         {
             const uint32_t c_channelResourceId{ 10001 };
-            if (!::GetModuleHandleW(L"Microsoft.WindowsAppRuntime.dll"))
-            {
-                return {};
-            }
             static std::string channel{ LoadStringFromResource(c_channelResourceId) };
             return channel;
         }
@@ -117,30 +106,57 @@
             return resourceValue;
         }
 
-        static wil::unique_hmodule LoadResourceModule()
+        static wil::unique_hmodule LoadResourceModule() noexcept
         {
-            const PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
-            HMODULE module{ ::GetModuleHandleW(L"Microsoft.WindowsAppRuntime.dll") };
-            if (!module)
+            constexpr PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
+            // This header is inlined into every component that emits telemetry. Resolve the module
+            // containing this implementation rather than assuming Microsoft.WindowsAppRuntime.dll
+            // is already loaded (Bootstrap emits telemetry before it loads that DLL).
+            HMODULE module{};
+            if (!::GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<PCWSTR>(&LoadResourceModule),
+                &module))
             {
+                LOG_LAST_ERROR_IF_MSG(true, "Unable to get the telemetry module");
                 return {};
             }
 
-            auto resourceDllPath{ wil::GetModuleFileNameW<std::wstring>(module) };
-            const auto filenameOffset{ resourceDllPath.find_last_of(L"\\\\/") };
-            if (filenameOffset == std::wstring::npos)
+            // This is a public header used in TraceLogging call sites, including noexcept paths.
+            // Keep the path calculation non-throwing and leave telemetry fields empty on failure.
+            WCHAR resourceDllPath[32768]{};
+            const auto resourceDllPathLength{ ::GetModuleFileNameW(module, resourceDllPath, ARRAYSIZE(resourceDllPath)) };
+            if (resourceDllPathLength == 0)
+            {
+                LOG_LAST_ERROR_IF_MSG(true, "Unable to get the telemetry module path");
+                return {};
+            }
+            if (resourceDllPathLength == ARRAYSIZE(resourceDllPath))
+            {
+                LOG_HR_MSG(HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER), "Telemetry module path is too long");
+                return {};
+            }
+
+            auto filename{ ::wcsrchr(resourceDllPath, L'\\') };
+            if (!filename)
             {
                 LOG_HR_MSG(E_UNEXPECTED, "Unable to determine resource dll path");
                 return {};
             }
-            resourceDllPath.resize(filenameOffset + 1);
-            resourceDllPath += c_resourceDllName;
+
+            const auto remaining{ ARRAYSIZE(resourceDllPath) - static_cast<size_t>((filename - resourceDllPath) + 1) };
+            const auto hr{ ::StringCchCopyW(filename + 1, remaining, c_resourceDllName) };
+            if (FAILED(hr))
+            {
+                LOG_HR_MSG(hr, "Unable to construct resource dll path");
+                return {};
+            }
 
             wil::unique_hmodule resourceDllHandle(::LoadLibraryExW(
-                resourceDllPath.c_str(),
+                resourceDllPath,
                 nullptr,
                 LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE));
-            LOG_LAST_ERROR_IF_NULL_MSG(resourceDllHandle, "Unable to load resource dll. %ls", resourceDllPath.c_str());
+            LOG_LAST_ERROR_IF_NULL_MSG(resourceDllHandle, "Unable to load resource dll. %ls", resourceDllPath);
             return resourceDllHandle;
         }
     };
