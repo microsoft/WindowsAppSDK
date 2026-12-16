@@ -21,19 +21,6 @@ namespace Test::Deployment
     class APITests
     {
     private:
-        static HRESULT CallDeploymentManagerTestInitialize(_In_opt_ PCWSTR packagePublisherId) noexcept try
-        {
-            // Resolve from the active framework package's Microsoft.WindowsAppRuntime.dll instance.
-            [[maybe_unused]] auto factory{ winrt::get_activation_factory<DeploymentManager>() };
-            HMODULE const hmod{ ::GetModuleHandleW(L"Microsoft.WindowsAppRuntime.dll") };
-            RETURN_LAST_ERROR_IF_NULL(hmod);
-            using PFN_DeploymentManagerTestInitialize = HRESULT(STDAPICALLTYPE*)(_In_opt_ PCWSTR) noexcept;
-            auto const pfn{ reinterpret_cast<PFN_DeploymentManagerTestInitialize>(
-                ::GetProcAddress(hmod, "DeploymentManagerTestInitialize")) };
-            RETURN_LAST_ERROR_IF_NULL(pfn);
-            return pfn(packagePublisherId);
-        }
-        CATCH_RETURN()
 
     public:
         BEGIN_TEST_CLASS(APITests)
@@ -46,7 +33,7 @@ namespace Test::Deployment
         {
             ClassUninit();
             TP::AddPackage_DeploymentWindowsAppRuntimeFramework();
-            TP::AddPackage_WindowsAppRuntimeFramework();
+            TP::AddPackage_DeploymentWindowsAppRuntimeRealNameFramework();
             return true;
         }
 
@@ -57,20 +44,18 @@ namespace Test::Deployment
             TP::RemovePackage_DeploymentWindowsAppRuntimeSingletonLowerVersion();
             TP::RemovePackage_DeploymentWindowsAppRuntimeMain();
             TP::RemovePackage_DeploymentWindowsAppRuntimeFramework();
-            TP::RemovePackage_WindowsAppRuntimeFramework();
+            TP::RemovePackage_DeploymentWindowsAppRuntimeRealNameFramework();
             return true;
         }
 
         TEST_METHOD_SETUP(MethodInit)
         {
             VERIFY_IS_TRUE(TP::IsPackageRegistered_DeploymentWindowsAppRuntimeFramework());
-            VERIFY_SUCCEEDED(CallDeploymentManagerTestInitialize(WINDOWSAPPRUNTIME_TEST_MSIX_PUBLISHERID));
             return true;
         }
 
         TEST_METHOD_CLEANUP(MethodUninit)
         {
-            VERIFY_SUCCEEDED(CallDeploymentManagerTestInitialize(nullptr));
             return true;
         }
 

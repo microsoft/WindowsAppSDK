@@ -30,7 +30,6 @@ EXPORTS
     WindowsAppRuntime_VersionInfo_TestInitialize
 
     ContainmentTestInitialize
-    DeploymentManagerTestInitialize
 
     WindowsAppRuntime_EnsureIsLoaded
 
