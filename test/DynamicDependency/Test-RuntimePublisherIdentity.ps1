@@ -21,6 +21,10 @@ $bootstrap = [IO.File]::ReadAllText((Join-Path $root 'dev\WindowsAppRuntime_Boot
 $publisherFunction = [regex]::Match($bootstrap, '(?ms)^static PCWSTR GetExpectedPublisherId\(\)\s*\{.*?^\}').Value
 $familyFunction = [regex]::Match($bootstrap, '(?ms)^std::wstring GetFrameworkPackageFamilyName\(\s*UINT32 majorMinorVersion,\s*PCWSTR versionTag\)\s*\{.*?^\}').Value
 if (-not $publisherFunction -or -not $familyFunction) { throw 'Cannot locate the runtime discovery functions.' }
+$deployment = [IO.File]::ReadAllText((Join-Path $root 'dev\Deployment\DeploymentManager.cpp'))
+$deploymentPublisherFunction = [regex]::Match($deployment, '(?ms)^    static std::wstring GetExpectedPublisherId\(\)\s*\{.*?^    \}').Value
+$deploymentTestInitFunction = [regex]::Match($deployment, '(?ms)^STDAPI DeploymentManagerTestInitialize\(.*?^CATCH_RETURN\(\)').Value
+if (-not $deploymentPublisherFunction -or -not $deploymentTestInitFunction) { throw 'Cannot locate the deployment publisher test-override functions.' }
 [xml]$props = Get-Content -LiteralPath (Join-Path $root 'Directory.Build.props') -Raw
 $publisherProperty = @($props.Project.ItemDefinitionGroup | Where-Object {
     $_.GetAttribute('Condition') -eq "'`$(WindowsAppSDKRuntimePublisherId)' != ''"
@@ -39,6 +43,15 @@ try {
 #include <string>
 #include <PackageDefinitions.h>
 #define THROW_HR_IF_MSG(hr, condition, ...) if (condition) throw std::runtime_error("package family too long")
+#define CATCH_RETURN() catch (...) { return E_FAIL; }
+namespace wil { struct srwlock { int lock_shared() { return 0; } int lock_exclusive() { return 0; } }; }
+namespace winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implementation
+{
+    static std::wstring s_testPackagePublisherId;
+    static wil::srwlock s_testPackagePublisherIdLock;
+$deploymentPublisherFunction
+}
+$deploymentTestInitFunction
 static std::wstring g_test_ddlmPackagePublisherId;
 static std::wstring g_test_frameworkPackageNamePrefix;
 $publisherFunction
@@ -49,6 +62,11 @@ int wmain(int argc, wchar_t** argv)
     const std::wstring expected{argv[1]};
     if (WINDOWSAPPRUNTIME_PACKAGE_PUBLISHERID != expected) return 2;
     if (WINDOWSAPPRUNTIME_PACKAGE_NAME_SUFFIX != L"_" + expected) return 3;
+    if (winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implementation::GetExpectedPublisherId() != expected) return 8;
+    if (FAILED(DeploymentManagerTestInitialize(L"8wekyb3d8bbwe"))) return 9;
+    if (winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implementation::GetExpectedPublisherId() != L"8wekyb3d8bbwe") return 10;
+    if (FAILED(DeploymentManagerTestInitialize(nullptr))) return 11;
+    if (winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implementation::GetExpectedPublisherId() != expected) return 12;
     if (GetFrameworkPackageFamilyName(0x00020000, nullptr) != L"Microsoft.WindowsAppRuntime.2_" + expected) return 4;
     if (GetFrameworkPackageFamilyName(0x00020000, L"preview1") != L"Microsoft.WindowsAppRuntime.2-preview1_" + expected) return 5;
     if (GetFrameworkPackageFamilyName(0x00010008, L"preview1") != L"Microsoft.WindowsAppRuntime.1.8-preview1_" + expected) return 6;

@@ -51,6 +51,16 @@ namespace winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implem
 {
     static bool s_isInitialized{ false };
     static wil::srwlock m_isInitializedLock;
+    static std::wstring s_testPackagePublisherId;
+    static wil::srwlock s_testPackagePublisherIdLock;
+
+    static std::wstring GetExpectedPublisherId()
+    {
+        auto lock{ s_testPackagePublisherIdLock.lock_shared() };
+        return !s_testPackagePublisherId.empty() ?
+            s_testPackagePublisherId :
+            std::wstring{ WINDOWSAPPRUNTIME_PACKAGE_PUBLISHERID };
+    }
 
     winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::DeploymentResult DeploymentManager::GetStatus()
     {
@@ -99,9 +109,10 @@ namespace winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implem
         // Should only be called with a framework name that exists.
         FAIL_FAST_HR_IF(HRESULT_FROM_WIN32(ERROR_NOT_FOUND), frameworkPackageInfo.Count() != 1);
 
-        // Only the Microsoft Publisher Id is supported.
-        auto expectedPublisherId{ frameworkPackageInfo.Package(0).packageId.publisherId };
-        FAIL_FAST_HR_IF(E_INVALIDARG, CompareStringOrdinal(expectedPublisherId, -1, WINDOWSAPPRUNTIME_PACKAGE_PUBLISHERID, -1, TRUE) != CSTR_EQUAL);
+        // Only the expected Publisher Id is supported.
+        const auto expectedPublisherId{ GetExpectedPublisherId() };
+        auto actualPublisherId{ frameworkPackageInfo.Package(0).packageId.publisherId };
+        FAIL_FAST_HR_IF(E_INVALIDARG, CompareStringOrdinal(actualPublisherId, -1, expectedPublisherId.c_str(), -1, TRUE) != CSTR_EQUAL);
 
         // The framework and package naming scheme is specified here:
         //     https://github.com/microsoft/WindowsAppSDK/blob/main/specs/Deployment/MSIXPackages.md#3-package-naming
@@ -162,7 +173,7 @@ namespace winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implem
                 THROW_HR_MSG(HRESULT_FROM_WIN32(ERROR_UNSUPPORTED_TYPE), "%d", static_cast<int>(package.versionType));
             }
 
-            packageFamilyName = std::format(WINDOWSAPPRUNTIME_PACKAGE_NAME_MAINPREFIX WINDOWSAPPRUNTIME_PACKAGE_SUBTYPENAME_DELIMETER L"{}{}" WINDOWSAPPRUNTIME_PACKAGE_NAME_SUFFIX, package.identifier, formattedVersionTag);
+            packageFamilyName = std::format(WINDOWSAPPRUNTIME_PACKAGE_NAME_MAINPREFIX WINDOWSAPPRUNTIME_PACKAGE_SUBTYPENAME_DELIMETER L"{}{}" WINDOWSAPPRUNTIME_PACKAGE_NAME_DELIMETER L"{}", package.identifier, formattedVersionTag, expectedPublisherId);
 
             // Get target version based on the framework.
             auto targetPackageVersion{ frameworkPackageInfo.Package(0).packageId.version };
@@ -663,6 +674,8 @@ namespace winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implem
         std::wstring currentPackageFullName{ packageFullName };
         auto currentPackageInfo{ GetPackageInfoForPackage(currentPackageFullName) };
 
+        const auto expectedPublisherId{ GetExpectedPublisherId() };
+
         // Index starts at 1 since the first package is the current package and we are interested in
         // dependency packages only.
         for (size_t i = 0; i < currentPackageInfo.Count(); ++i)
@@ -670,7 +683,7 @@ namespace winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implem
             auto dependencyPackage{ currentPackageInfo.Package(i) };
 
             // Verify PublisherId matches.
-            if (CompareStringOrdinal(dependencyPackage.packageId.publisherId, -1, WINDOWSAPPRUNTIME_PACKAGE_PUBLISHERID, -1, TRUE) != CSTR_EQUAL)
+            if (CompareStringOrdinal(dependencyPackage.packageId.publisherId, -1, expectedPublisherId.c_str(), -1, TRUE) != CSTR_EQUAL)
             {
                 continue;
             }
@@ -783,3 +796,19 @@ namespace winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implem
         return S_OK;
     }
 }
+
+STDAPI DeploymentManagerTestInitialize(
+    _In_opt_ PCWSTR packagePublisherId) noexcept try
+{
+    auto lock{ winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implementation::s_testPackagePublisherIdLock.lock_exclusive() };
+    if (!packagePublisherId || (*packagePublisherId == L'\0'))
+    {
+        winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implementation::s_testPackagePublisherId.clear();
+    }
+    else
+    {
+        winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::implementation::s_testPackagePublisherId = packagePublisherId;
+    }
+    return S_OK;
+}
+CATCH_RETURN()
