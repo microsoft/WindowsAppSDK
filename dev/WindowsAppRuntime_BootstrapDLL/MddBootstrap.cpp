@@ -13,6 +13,7 @@
 #include "MddWin11.h"
 
 #include <filesystem>
+#include <WindowsAppRuntime.Identity.h>
 
 HRESULT _MddBootstrapInitialize(
     UINT32 majorMinorVersion,
@@ -98,6 +99,13 @@ static std::wstring g_test_ddlmPackageNamePrefix;
 static std::wstring g_test_ddlmPackagePublisherId;
 static std::wstring g_test_frameworkPackageNamePrefix;
 static std::wstring g_test_mainPackageNamePrefix;
+
+static PCWSTR GetExpectedPublisherId()
+{
+    return !g_test_ddlmPackagePublisherId.empty() ?
+        g_test_ddlmPackagePublisherId.c_str() :
+        WINDOWSAPPRUNTIME_IDENTITY_PUBLISHERID_W;
+}
 
 STDAPI MddBootstrapInitialize(
     UINT32 majorMinorVersion,
@@ -507,25 +515,25 @@ void FirstTimeInitialization(
             std::wstring mainPackageFamilyName;
             if (majorMinorVersion >= 0x00020000)
             {
-                frameworkPackageFamilyName = std::format(L"{}.{}{}{}_8wekyb3d8bbwe",
+                frameworkPackageFamilyName = std::format(L"{}.{}{}{}_{}",
                                                          g_test_frameworkPackageNamePrefix,
                                                          majorVersion,
-                                                         packagVersionTagDelimiter, packageVersionTag);
-                mainPackageFamilyName = std::format(L"{}.{}{}{}_8wekyb3d8bbwe",
+                                                         packagVersionTagDelimiter, packageVersionTag, GetExpectedPublisherId());
+                mainPackageFamilyName = std::format(L"{}.{}{}{}_{}",
                                                     g_test_mainPackageNamePrefix,
                                                     majorVersion,
-                                                    packagVersionTagDelimiter, packageVersionTag);
+                                                    packagVersionTagDelimiter, packageVersionTag, GetExpectedPublisherId());
             }
             else
             {
-                frameworkPackageFamilyName = std::format(L"{}.{}.{}{}{}_8wekyb3d8bbwe",
+                frameworkPackageFamilyName = std::format(L"{}.{}.{}{}{}_{}",
                                                          g_test_frameworkPackageNamePrefix,
                                                          majorVersion, minorVersion,
-                                                         packagVersionTagDelimiter, packageVersionTag);
-                mainPackageFamilyName = std::format(L"{}.{}.{}{}{}_8wekyb3d8bbwe",
+                                                         packagVersionTagDelimiter, packageVersionTag, GetExpectedPublisherId());
+                mainPackageFamilyName = std::format(L"{}.{}.{}{}{}_{}",
                                                     g_test_mainPackageNamePrefix,
                                                     majorVersion, minorVersion,
-                                                    packagVersionTagDelimiter, packageVersionTag);
+                                                    packagVersionTagDelimiter, packageVersionTag, GetExpectedPublisherId());
             }
             FAIL_FAST_HR_IF_MSG(E_UNEXPECTED, frameworkPackageFamilyName.length() > PACKAGE_FAMILY_NAME_MAX_LENGTH, "%ls", frameworkPackageFamilyName.c_str());
             FAIL_FAST_HR_IF_MSG(E_UNEXPECTED, mainPackageFamilyName.length() > PACKAGE_FAMILY_NAME_MAX_LENGTH, "%ls", mainPackageFamilyName.c_str());
@@ -565,18 +573,18 @@ std::wstring GetFrameworkPackageFamilyName(
 
     if (majorMinorVersion >= 0x00020000)
     {
-        const std::wstring packageFamilyName{ std::format(L"{}.{}{}{}_8wekyb3d8bbwe",
+        const std::wstring packageFamilyName{ std::format(L"{}.{}{}{}_{}",
                                                           namePrefix, majorVersion,
-                                                          packageVersionTagDelimiter, packageVersionTag) };
+                                                          packageVersionTagDelimiter, packageVersionTag, GetExpectedPublisherId()) };
         THROW_HR_IF_MSG(E_INVALIDARG, packageFamilyName.length() > PACKAGE_FAMILY_NAME_MAX_LENGTH, "%ls", packageFamilyName.c_str());
 
         return packageFamilyName;
     }
     else
     {
-        const std::wstring packageFamilyName{ std::format(L"{}.{}.{}{}{}_8wekyb3d8bbwe",
+        const std::wstring packageFamilyName{ std::format(L"{}.{}.{}{}{}_{}",
                                                           namePrefix, majorVersion, minorVersion,
-                                                          packageVersionTagDelimiter, packageVersionTag) };
+                                                          packageVersionTagDelimiter, packageVersionTag, GetExpectedPublisherId()) };
         THROW_HR_IF_MSG(E_INVALIDARG, packageFamilyName.length() > PACKAGE_FAMILY_NAME_MAX_LENGTH, "%ls", packageFamilyName.c_str());
 
         return packageFamilyName;
@@ -622,7 +630,7 @@ wil::unique_cotaskmem_ptr<BYTE[]> GetFrameworkPackageInfoForPackage(PCWSTR packa
     // NOTE: The Windows App Runtime DDLM package...
     //          * ...has 1 framework package dependency
     //          * ...its framework package dependency's name starts with "Microsoft.WindowsAppRuntime"
-    //          * ...its publisher id is "8wekyb3d8bbwe"
+    //          * ...its publisher id matches this build's identity
     // Any failure to find the DDLM's package graph but not find the expected framework dependency
     // implies the DDLM is improperly built and cannot be used. Of course ThisShouldNeverHappen
     // but a little paranoia isn't a bad thing :-)
@@ -636,7 +644,7 @@ wil::unique_cotaskmem_ptr<BYTE[]> GetFrameworkPackageInfoForPackage(PCWSTR packa
     THROW_HR_IF_MSG(E_UNEXPECTED, CompareStringOrdinal(packageInfo->packageId.name, c_expectedNamePrefixLength, c_expectedNamePrefix, c_expectedNamePrefixLength, TRUE) != CSTR_EQUAL,
                     "PRddlm:%ls Expected.Name:%ls PackageGraph[0].PackageFullName:%ls", packageFullName, c_expectedNamePrefix, packageInfo->packageFullName);
     //
-    PCWSTR c_expectedPublisherId{ L"8wekyb3d8bbwe" };
+    PCWSTR c_expectedPublisherId{ GetExpectedPublisherId() };
     THROW_HR_IF_MSG(E_UNEXPECTED, CompareStringOrdinal(packageInfo->packageId.publisherId, -1, c_expectedPublisherId, -1, TRUE) != CSTR_EQUAL,
                     "PRddlm:%ls PackageGraph[0].PackageFullName:%ls", packageFullName, packageInfo->packageFullName);
 
@@ -944,7 +952,7 @@ void FindDDLMViaEnumeration(
     // 1a. Enumerate all Framework packages registered to the user
     // 1b. Only consider packages whose Name starts with "microsoft.winappruntime.ddlm.<minorversion>."
     // 1c. If versiontag is specified, Only consider packages whose Name ends with [-shorttag]
-    // 1d. Only consider packages whose PublisherID = "8wekyb3d8bbwe"
+    // 1d. Only consider packages whose PublisherID matches this build's identity
     // 2. Check if the package is in the <majorversion>.<minorversion> release
     // 2a. Check if the package's Description starts with "Microsoft Windows App Runtime DDLM <majorversion>.<minorversion> "
     // 3. Check if the architecture matches
@@ -975,11 +983,7 @@ void FindDDLMViaEnumeration(
         packageNameSuffixLength = wcslen(packageNameSuffix);
     }
 
-    PCWSTR expectedPublisherId{ L"8wekyb3d8bbwe" };
-    if (!g_test_ddlmPackagePublisherId.empty())
-    {
-        expectedPublisherId = g_test_ddlmPackagePublisherId.c_str();
-    }
+    PCWSTR expectedPublisherId{ GetExpectedPublisherId() };
 
     winrt::Windows::Management::Deployment::PackageManager packageManager;
     winrt::hstring currentUser;
