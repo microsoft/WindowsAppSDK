@@ -58,6 +58,7 @@ namespace
         WinAppSDK_2_5_0 = WinAppSDKReleaseVersionFromValues(2, 5, 0),
         WinAppSDK_2_6_0 = WinAppSDKReleaseVersionFromValues(2, 6, 0),
         WinAppSDK_2_6_7 = WinAppSDKReleaseVersionFromValues(2, 6, 7),
+        WinAppSDK_2_8_0 = WinAppSDKReleaseVersionFromValues(2, 8, 0),
         WinAppSDK_Latest = 999999999,
         WinAppSDK_Security = 0,
     };
@@ -217,6 +218,42 @@ namespace
         65019574, // LanguageModelGpuSupport
         65028598, // AIFabric_OcrCpuExecution
     };
+    constexpr UINT32 s_changes_2_8_0[] = {
+        63045556, // InputPointerSource_FixProcessExitCrash
+        63518980, // TableView_TabularBinaryActivation
+        63941814, // Charts_ExperimentalControlApi
+        64170890, // SystemCompositionDragDropStartupFix
+        64415765, // Xaml_EnableGamepadKeyRouting
+        64488049, // DispatcherQueue_PreserveCallbackThrowSite
+        64594238, // ResourceCandidate_ValueAsMemoryBuffer
+        64655517, // TitleBarResourceLifetimeFix
+        64757487, // SystemBackdrops_SwitcherCompatibility
+        64944537, // WinUI_SetThemeResourceBinding
+        64971810, // WinUI_DataTemplateFromDelegate
+        65157874, // MenuFlyout_NoMenuOpenedOnCanceledOpening
+        65166658, // CompositionEngine_FixTouchScrolling
+        65169782, // LanguageModel_StopStructuredJsonOnCancel
+        65309402, // UIAffinityReleaseQueue_CleanupTelemetry
+        65333463, // DXamlCore_StartupUsageTelemetry
+        65360385, // ListViewBase_KeyboardFocusSingleScroll
+        65360386, // ListViewBase_TabEntryTargetsSelectedItem
+        65380223, // AIFabric_UseBrokerNpuDetection
+        65755825, // ItemsView_GetElementIndexStaleContainerHang
+        65978477, // Xaml_UseValueAsMemoryBuffer
+        66010673, // Xaml_DragAndDropX86Fix
+        66074995, // Xaml_MapControlAccessiblePins
+        66114415, // ListView_RemoveStaleSelectionIndicatorsAfterReorder
+        66114417, // ListView_PreserveSelectionAfterMultiItemReorder
+        66114422, // TreeView_SelectLeavesFromHiddenChevronArea
+        66117990, // ItemsView_ExtendedClickOnSelectedItemClearsOtherItems
+        66139946, // Xaml_MergedResourceDictionaryUndeferring
+        66159783, // SemanticIndex_UsesGenoa
+        66183240, // TreeView_FasterLargeTreeUpdates
+        66193927, // SemanticIndex_UsesPalermo
+        66259545, // CollectionViewSource_Shaping
+        66297133, // Xaml_ProfilerTracingAndResourceSnapshots
+        66298171, // Xaml_ElementIdentityEtwEvents
+    };
     constexpr CatalogGroup s_catalogGroupsProd[] = {
         MakeGroup(s_changes_2_1_0, WinAppSDKReleaseVersion::WinAppSDK_2_1_0),
         MakeGroup(s_changes_2_1_5, WinAppSDKReleaseVersion::WinAppSDK_2_1_5),
@@ -225,6 +262,7 @@ namespace
         MakeGroup(s_changes_2_5_0, WinAppSDKReleaseVersion::WinAppSDK_2_5_0),
         MakeGroup(s_changes_2_6_0, WinAppSDKReleaseVersion::WinAppSDK_2_6_0),
         MakeGroup(s_changes_2_6_7, WinAppSDKReleaseVersion::WinAppSDK_2_6_7),
+        MakeGroup(s_changes_2_8_0, WinAppSDKReleaseVersion::WinAppSDK_2_8_0),
     };
     constexpr size_t s_catalogGroupsProdCount{ std::size(s_catalogGroupsProd) };
 
