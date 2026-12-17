@@ -12,11 +12,148 @@
 #endif
 
 #include <wil/resource.h>
+#include <memory>
+#include <new>
 #include <strsafe.h>
 #include <string>
 #include <appmodel.h>
     namespace Microsoft::WindowsAppRuntime::Insights
     {
+    namespace details
+    {
+    // Load the resource DLL only from trusted, explicit locations. Avoiding a bare-name
+    // LoadLibrary call prevents current-directory/PATH probing, which can stall on dead UNC paths.
+    // This helper is used by public TraceLogging code, so allocation and lookup remain non-throwing.
+    inline wil::unique_hmodule LoadResourceModule() noexcept
+    {
+        constexpr PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
+        DWORD lastError{ ERROR_MOD_NOT_FOUND };
+
+        auto loadFromDirectory{ [&](PCWSTR directory) -> wil::unique_hmodule {
+            if (!directory || !*directory)
+            {
+                return {};
+            }
+
+            const auto directoryLength{ ::wcslen(directory) };
+            const auto resourceDllNameLength{ ::wcslen(c_resourceDllName) };
+            const bool needsSeparator{ directory[directoryLength - 1] != L'\\' && directory[directoryLength - 1] != L'/' };
+            const auto capacity{ directoryLength + (needsSeparator ? 1u : 0u) + resourceDllNameLength + 1u };
+            auto resourceDllPath{ std::unique_ptr<WCHAR[]>(new (std::nothrow) WCHAR[capacity]) };
+            if (!resourceDllPath)
+            {
+                lastError = ERROR_NOT_ENOUGH_MEMORY;
+                return {};
+            }
+
+            if (FAILED(::StringCchCopyW(resourceDllPath.get(), capacity, directory)) ||
+                (needsSeparator && FAILED(::StringCchCatW(resourceDllPath.get(), capacity, L"\\"))) ||
+                FAILED(::StringCchCatW(resourceDllPath.get(), capacity, c_resourceDllName)))
+            {
+                lastError = ERROR_INSUFFICIENT_BUFFER;
+                return {};
+            }
+
+            const auto attributes{ ::GetFileAttributesW(resourceDllPath.get()) };
+            if ((attributes == INVALID_FILE_ATTRIBUTES) || WI_IsFlagSet(attributes, FILE_ATTRIBUTE_DIRECTORY))
+            {
+                return {};
+            }
+
+            wil::unique_hmodule module{ ::LoadLibraryExW(resourceDllPath.get(), nullptr, 0) };
+            if (!module)
+            {
+                lastError = ::GetLastError();
+            }
+            return module;
+        } };
+
+        auto loadFromModuleDirectory{ [&](HMODULE moduleToSearch) -> wil::unique_hmodule {
+            DWORD capacity{ MAX_PATH };
+            for (;;)
+            {
+                auto modulePath{ std::unique_ptr<WCHAR[]>(new (std::nothrow) WCHAR[capacity]) };
+                if (!modulePath)
+                {
+                    lastError = ERROR_NOT_ENOUGH_MEMORY;
+                    return {};
+                }
+
+                const auto length{ ::GetModuleFileNameW(moduleToSearch, modulePath.get(), capacity) };
+                if (length == 0)
+                {
+                    return {};
+                }
+                if (length < capacity)
+                {
+                    auto filename{ ::wcsrchr(modulePath.get(), L'\\') };
+                    if (!filename)
+                    {
+                        return {};
+                    }
+                    *filename = L'\0';
+                    return loadFromDirectory(modulePath.get());
+                }
+                if (capacity > 32768u / 2u)
+                {
+                    lastError = ERROR_INSUFFICIENT_BUFFER;
+                    return {};
+                }
+                capacity *= 2u;
+            }
+        } };
+
+        HMODULE thisModule{};
+        if (::GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<PCWSTR>(&LoadResourceModule),
+                &thisModule))
+        {
+            if (auto module{ loadFromModuleDirectory(thisModule) })
+            {
+                return module;
+            }
+        }
+
+        // Include dynamically-added framework packages used by unpackaged applications.
+        const UINT32 packageFilter{
+            PACKAGE_FILTER_HEAD | PACKAGE_FILTER_DIRECT | PACKAGE_FILTER_STATIC |
+            PACKAGE_FILTER_DYNAMIC | PACKAGE_INFORMATION_BASIC };
+        UINT32 bufferLength{};
+        UINT32 count{};
+        if (::GetCurrentPackageInfo(packageFilter, &bufferLength, nullptr, &count) == ERROR_INSUFFICIENT_BUFFER)
+        {
+            auto buffer{ std::unique_ptr<BYTE[]>(new (std::nothrow) BYTE[bufferLength]) };
+            if (!buffer)
+            {
+                ::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+                return {};
+            }
+            if (::GetCurrentPackageInfo(packageFilter, &bufferLength, buffer.get(), &count) == ERROR_SUCCESS)
+            {
+                const auto packageInfo{ reinterpret_cast<const PACKAGE_INFO*>(buffer.get()) };
+                for (UINT32 index{}; index < count; ++index)
+                {
+                    if (packageInfo[index].path)
+                    {
+                        if (auto module{ loadFromDirectory(packageInfo[index].path) })
+                        {
+                            return module;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (auto module{ loadFromModuleDirectory(nullptr) })
+        {
+            return module;
+        }
+
+        ::SetLastError(lastError);
+        return {};
+    }
+    }
     enum class TraceLoggingInformationFlags : std::uint32_t
     {
         None = 0,
@@ -108,56 +245,19 @@
 
         static wil::unique_hmodule LoadResourceModule() noexcept
         {
-            constexpr PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
-            // This header is inlined into every component that emits telemetry. Resolve the module
-            // containing this implementation rather than assuming Microsoft.WindowsAppRuntime.dll
-            // is already loaded (Bootstrap emits telemetry before it loads that DLL).
-            HMODULE module{};
-            if (!::GetModuleHandleExW(
-                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                reinterpret_cast<PCWSTR>(&LoadResourceModule),
-                &module))
+            // This public header is used from TraceLogging call sites, including noexcept paths.
+            // Keep all lookup and allocation failures non-throwing at this boundary.
+            try
             {
-                LOG_LAST_ERROR_IF_MSG(true, "Unable to get the telemetry module");
+                auto resourceDllHandle{ details::LoadResourceModule() };
+                LOG_LAST_ERROR_IF_NULL_MSG(resourceDllHandle, "Unable to load resource dll. %ls", L"Microsoft.WindowsAppRuntime.Insights.Resource.dll");
+                return resourceDllHandle;
+            }
+            catch (...)
+            {
+                LOG_HR_MSG(E_OUTOFMEMORY, "Unable to resolve resource dll path");
                 return {};
             }
-
-            // This is a public header used in TraceLogging call sites, including noexcept paths.
-            // Keep the path calculation non-throwing and leave telemetry fields empty on failure.
-            WCHAR resourceDllPath[32768]{};
-            const auto resourceDllPathLength{ ::GetModuleFileNameW(module, resourceDllPath, ARRAYSIZE(resourceDllPath)) };
-            if (resourceDllPathLength == 0)
-            {
-                LOG_LAST_ERROR_IF_MSG(true, "Unable to get the telemetry module path");
-                return {};
-            }
-            if (resourceDllPathLength == ARRAYSIZE(resourceDllPath))
-            {
-                LOG_HR_MSG(HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER), "Telemetry module path is too long");
-                return {};
-            }
-
-            auto filename{ ::wcsrchr(resourceDllPath, L'\\') };
-            if (!filename)
-            {
-                LOG_HR_MSG(E_UNEXPECTED, "Unable to determine resource dll path");
-                return {};
-            }
-
-            const auto remaining{ ARRAYSIZE(resourceDllPath) - static_cast<size_t>((filename - resourceDllPath) + 1) };
-            const auto hr{ ::StringCchCopyW(filename + 1, remaining, c_resourceDllName) };
-            if (FAILED(hr))
-            {
-                LOG_HR_MSG(hr, "Unable to construct resource dll path");
-                return {};
-            }
-
-            wil::unique_hmodule resourceDllHandle(::LoadLibraryExW(
-                resourceDllPath,
-                nullptr,
-                LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE));
-            LOG_LAST_ERROR_IF_NULL_MSG(resourceDllHandle, "Unable to load resource dll. %ls", resourceDllPath);
-            return resourceDllHandle;
         }
     };
     }

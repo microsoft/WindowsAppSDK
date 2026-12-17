@@ -3,9 +3,8 @@
 
 #include "pch.h"
 
+#include <WindowsAppRuntimeInsights.h>
 #include <Microsoft.Utf8.h>
-
-#include <wil/win32_helpers.h>
 
 #include "WindowsAppRuntime.VersionInfo.h"
 
@@ -89,40 +88,24 @@ private:
 
     static wil::unique_hmodule LoadResourceModule(bool required)
     {
-        const PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
-        HMODULE module{};
-        if (!::GetModuleHandleExW(
-            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<PCWSTR>(&LoadResourceModule),
-            &module))
+        try
+        {
+            auto resourceDllHandle{ ::Microsoft::WindowsAppRuntime::Insights::details::LoadResourceModule() };
+            if (!resourceDllHandle && required)
+            {
+                const auto lastError{ ::GetLastError() };
+                THROW_HR_MSG(HRESULT_FROM_WIN32(lastError), "Unable to load resource dll");
+            }
+            return resourceDllHandle;
+        }
+        catch (...)
         {
             if (!required)
             {
                 return {};
             }
-            THROW_LAST_ERROR_MSG("Unable to get Windows App Runtime module");
+            throw;
         }
-
-        auto resourceDllPath{ wil::GetModuleFileNameW<std::wstring>(module) };
-        const auto filenameOffset{ resourceDllPath.find_last_of(L"\\\\/") };
-        THROW_HR_IF_MSG(E_UNEXPECTED, filenameOffset == std::wstring::npos, "Unable to determine resource dll path");
-        resourceDllPath.resize(filenameOffset + 1);
-        resourceDllPath += c_resourceDllName;
-
-        wil::unique_hmodule resourceDllHandle(::LoadLibraryExW(
-            resourceDllPath.c_str(),
-            nullptr,
-            LOAD_WITH_ALTERED_SEARCH_PATH));
-        if (!resourceDllHandle)
-        {
-            const auto lastError{ ::GetLastError() };
-            if (!required && (lastError == ERROR_MOD_NOT_FOUND))
-            {
-                return {};
-            }
-            THROW_HR_MSG(HRESULT_FROM_WIN32(lastError), "Unable to load resource dll. %ls", resourceDllPath.c_str());
-        }
-        return resourceDllHandle;
     }
 };
 }
