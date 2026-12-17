@@ -57,7 +57,16 @@
     <MakeDir Directories="$(_MakeMsix_WorkDir)" Condition="!Exists('$(_MakeMsix_WorkDir)')" />
 
     <Message Text="MakeMSIX: Copy @(MakeMsixInputs) to $(_MakeMsix_WorkDir)" Importance="low" />
-    <Copy SourceFiles="@(MakeMsixInputs)" DestinationFolder="$(_MakeMsix_WorkDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(MakeMsixInputs)" DestinationFolder="$(_MakeMsix_WorkDir)" SkipUnchangedFiles="true" Condition="'$(MakeMsixPublisher)' == ''" />
+    <Copy SourceFiles="@(MakeMsixInputs)" DestinationFolder="$(_MakeMsix_WorkDir)" SkipUnchangedFiles="false" Condition="'$(MakeMsixPublisher)' != ''" />
+
+    <!-- Align staged manifest publisher identity when a non-default runtime publisher is configured. -->
+    <XmlPoke
+      Condition="'$(MakeMsixPublisher)' != '' and Exists('$(_MakeMsix_WorkDir)\appxmanifest.xml')"
+      XmlInputPath="$(_MakeMsix_WorkDir)\appxmanifest.xml"
+      Namespaces="&lt;Namespace Prefix='p' Uri='http://schemas.microsoft.com/appx/manifest/foundation/windows10' /&gt;"
+      Query="/p:Package/p:Identity/@Publisher | /p:Package/p:Dependencies/p:PackageDependency[not(starts-with(@Name, 'Microsoft.VCLibs.'))]/@Publisher"
+      Value="$(MakeMsixPublisher)" />
 
     <Message Text="MakeMSIX: Copy @(MakeMsixInputsWithLocations) to @(MakeMsixInputsWithLocations->'$(_MakeMsix_WorkDir)\%(TargetFile)')" Importance="low" />
     <Copy SourceFiles="@(MakeMsixInputsWithLocations)"
@@ -72,13 +81,21 @@
     <Exec Command="$(_MakeMsixCommand)" />
 
     <!-- Sign the MSIX -->
-    <Error Condition="('$(MakeMsixSigned)' == 'true') and !Exists('$(RepoTestCertificatePFX)')" Text="$(RepoTestCertificatePFX) not found. Run '$(RepoRoot)\DevCheck.cmd' to generate the test certificate." />
-    <Error Condition="('$(MakeMsixSigned)' == 'true') and !Exists('$(RepoTestCertificatePWD)')" Text="$(RepoTestCertificatePWD) not found. Run '$(RepoRoot)\DevCheck.cmd' to generate the test certificate." />
+    <PropertyGroup>
+      <_MakeMsix_CertificatePFX Condition="'$(MakeMsixCertificatePFX)' != ''">$(MakeMsixCertificatePFX)</_MakeMsix_CertificatePFX>
+      <_MakeMsix_CertificatePFX Condition="'$(_MakeMsix_CertificatePFX)' == ''">$(RepoTestCertificatePFX)</_MakeMsix_CertificatePFX>
+      <_MakeMsix_CertificatePWD Condition="'$(MakeMsixCertificatePWD)' != ''">$(MakeMsixCertificatePWD)</_MakeMsix_CertificatePWD>
+      <_MakeMsix_CertificatePWD Condition="'$(_MakeMsix_CertificatePWD)' == ''">$(RepoTestCertificatePWD)</_MakeMsix_CertificatePWD>
+      <_MakeMsix_CertificatePassword Condition="'$(MakeMsixCertificatePassword)' != ''">$(MakeMsixCertificatePassword)</_MakeMsix_CertificatePassword>
+      <_MakeMsix_CertificatePassword Condition="'$(_MakeMsix_CertificatePassword)' == ''">$(RepoTestCertificatePassword)</_MakeMsix_CertificatePassword>
+    </PropertyGroup>
+    <Error Condition="('$(MakeMsixSigned)' == 'true') and !Exists('$(_MakeMsix_CertificatePFX)')" Text="$(_MakeMsix_CertificatePFX) not found. Generate the required test certificate before building." />
+    <Error Condition="('$(MakeMsixSigned)' == 'true') and !Exists('$(_MakeMsix_CertificatePWD)')" Text="$(_MakeMsix_CertificatePWD) not found. Generate the required test certificate before building." />
     <PropertyGroup Condition="'$(MakeMsixSigned)' == 'true'">
       <_SignMsix_Executable>signtool.exe</_SignMsix_Executable>
       <_SignMsix_Parameters>/fd SHA256</_SignMsix_Parameters>
-      <_SignMsixCommand>$(_SignMsix_Executable) sign $(_SignMsix_Parameters) $(_SignMsix_Options) /f "$(RepoTestCertificatePFX)" /p "$(RepoTestCertificatePassword)" "$(_MakeMsix_OutFilename)"</_SignMsixCommand>
-      <_SignMsixCommand_Redacted>$(_SignMsix_Executable) sign $(_SignMsix_Parameters) $(_SignMsix_Options) /f "$(RepoTestCertificatePFX)" /p "$(RepoTestCertificatePasswordRedacted)" "$(_MakeMsix_OutFilename)"</_SignMsixCommand_Redacted>
+      <_SignMsixCommand>$(_SignMsix_Executable) sign $(_SignMsix_Parameters) $(_SignMsix_Options) /f "$(_MakeMsix_CertificatePFX)" /p "$(_MakeMsix_CertificatePassword)" "$(_MakeMsix_OutFilename)"</_SignMsixCommand>
+      <_SignMsixCommand_Redacted>$(_SignMsix_Executable) sign $(_SignMsix_Parameters) $(_SignMsix_Options) /f "$(_MakeMsix_CertificatePFX)" /p "$(RepoTestCertificatePasswordRedacted)" "$(_MakeMsix_OutFilename)"</_SignMsixCommand_Redacted>
     </PropertyGroup>
     <Message Text="MakeMSIX: Sign: $(_SignMsixCommand_Redacted)" Importance="normal" Condition="'$(MakeMsixSigned)' == 'true'" />
     <Exec Command="$(_SignMsixCommand)" Condition="'$(MakeMsixSigned)' == 'true'"/>
