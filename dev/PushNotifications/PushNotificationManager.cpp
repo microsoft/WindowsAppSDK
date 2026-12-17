@@ -26,10 +26,10 @@
 #include <NotificationPlatformActivation.h>
 #include <FrameworkUdk/Containment.h>
 
-// 54548196: Stop PushNotificationManager's destructor from calling Unregister(). COM's final CoUninitialize can
+// 66382433: Stop PushNotificationManager's destructor from calling Unregister(). COM's final CoUninitialize can
 // release the last reference, and activating the Long Running Process from there crashes. The Long Running Process
 // evicts a foreground sink once delivering to it fails, as it does for apps that exit without calling Unregister().
-#define WINAPPSDK_CHANGEID_54548196 54548196
+#define WINAPPSDK_CHANGEID_66382433 66382433
 
 using namespace std::literals;
 using namespace Microsoft::Windows::AppNotifications::Helpers;
@@ -96,7 +96,7 @@ namespace winrt::Microsoft::Windows::PushNotifications::implementation
 
     PushNotificationManager::~PushNotificationManager()
     {
-        if (WinAppSdk::Containment::IsChangeEnabled<WINAPPSDK_CHANGEID_54548196>())
+        if (WinAppSdk::Containment::IsChangeEnabled<WINAPPSDK_CHANGEID_66382433>())
         {
             return;
         }
