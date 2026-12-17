@@ -90,9 +90,27 @@
 
   <!-- Publish Properties -->
   <PropertyGroup>
-    <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+    <WinAppSdkUseStandardPublishBehavior>true</WinAppSdkUseStandardPublishBehavior>
+    <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
+    <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and '$(PublishAot)' != 'true'">true</PublishReadyToRun>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true' and '$(WindowsPackageType)' == 'None'">
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <SelfContained Condition="'$(SelfContained)' == ''">true</SelfContained>
+    <WindowsAppSDKSelfContained Condition="'$(WindowsAppSDKSelfContained)' == ''">true</WindowsAppSDKSelfContained>
+    <IncludeAllContentForSelfExtract Condition="'$(IncludeAllContentForSelfExtract)' == ''">true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+  <Target Name="_ValidateWinAppSdkPublishTooling"
+          BeforeTargets="PrepareForBuild;ComputeFilesToPublish;GetPackagingOutputs"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Code="WASDKPUB001"
+           Condition="'$(WinAppSdkStandardPublishBehaviorSupported)' != 'true'"
+           Text="This project requires Microsoft.Windows.SDK.BuildTools.MSIX with standard publishing support. Update Microsoft.WindowsAppSDK or Microsoft.UI.Reactor, and remove or update any older direct MSIX tooling reference. Suppressing NuGet downgrade warnings does not make older tooling compatible." />
+    <Error Code="WASDKPUB002"
+           Condition="'$(WinAppSdkUseStandardPublishBehavior)' != 'true'"
+           Text="This project's publishing defaults require WinAppSdkUseStandardPublishBehavior=true. Remove the override that disables standard publishing behavior." />
+    <Error Code="WASDKPUB003"
+           Condition="'$(PublishSingleFile)' == 'true' and '$(WindowsPackageType)' != 'None'"
+           Text="PublishSingleFile is supported only for unpackaged templates. Use --packaging Unpackaged or disable PublishSingleFile." />
+  </Target>
 </Project>
