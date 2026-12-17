@@ -303,11 +303,34 @@ std::mutex g_unpackagedLock;
 
 void SetContextForUnpackaged(const std::wstring& publisher, const std::wstring& product)
 {
+    THROW_HR_IF(E_INVALIDARG, publisher.empty());
+    THROW_HR_IF(E_INVALIDARG, product.empty());
+
     auto lock{ std::unique_lock<std::mutex>(g_unpackagedLock) };
-    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_ALREADY_ASSIGNED), !g_unpackagedPublisher.empty());
-    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_ALREADY_ASSIGNED), !g_unpackagedProduct.empty());
+    THROW_WIN32_ERROR_IF(ERROR_ALREADY_ASSIGNED, !g_unpackagedPublisher.empty() && (publisher != g_unpackagedPublisher));
+    THROW_WIN32_ERROR_IF(ERROR_ALREADY_ASSIGNED, !g_unpackagedProduct.empty() && (product != g_unpackagedProduct));
     g_unpackagedPublisher = publisher;
     g_unpackagedProduct = product;
+}
+
+void SetContextForUnpackaged()
+{
+    THROW_WIN32_ERROR_IF(ERROR_INVALID_STATE, IsPackagedProcess());
+
+    auto lock{ std::unique_lock<std::mutex>(g_unpackagedLock) };
+
+    std::wstring publisher;
+    std::wstring product;
+    THROW_WIN32_ERROR_IF(ERROR_RESOURCE_NOT_PRESENT, !GetUnpackagedContextFromResource(publisher, product));
+    THROW_WIN32_ERROR_IF(ERROR_ALREADY_ASSIGNED, publisher != g_unpackagedPublisher);
+    THROW_WIN32_ERROR_IF(ERROR_ALREADY_ASSIGNED, product != g_unpackagedProduct);
+    g_unpackagedPublisher = publisher;
+    g_unpackagedProduct = product;
+}
+
+ApplicationData GetForUnpackaged(const std::wstring& publisher, const std::wstring& product)
+{
+    return make<ApplicationData>(publisher, product);
 }
 
 ApplicationData GetForUnpackaged()
@@ -656,7 +679,10 @@ namespace Microsoft.Windows.Storage
 
         /// Get an instance of ApplicationData for the current unpackaged app for the current user, per the current context.
         /// @see GetForUnpackaged(String, String)
+        /// @see SetForUnpackaged()
         /// @see SetForUnpackaged(String, String)
+        /// @note The context will be set per SetContextForUnpackaged() if not currently set.
+        /// @warning An error occurs if the context is not currently set and is not defined in the executable's resources.
         [contract(ApplicationDataContract, 3)]
         [method_name("GetDefaultForUnpackaged")]
         static ApplicationData GetForUnpackaged();
@@ -665,18 +691,33 @@ namespace Microsoft.Windows.Storage
         /// @see GetForUnpackaged()
         /// @see PublisherContextForUnpackaged
         /// @see ProductContextForUnpackaged
+        /// @see SetContextForUnpackaged()
         [contract(ApplicationDataContract, 3)]
         static void SetContextForUnpackaged(String publisher, String product);
+
+        /// Set the context (product and publisher) for the current unpackaged app based on the executable's resources.
+        /// @see GetForUnpackaged()
+        /// @see PublisherContextForUnpackaged
+        /// @see ProductContextForUnpackaged
+        /// @see SetContextForUnpackaged(String, String)
+        /// @warning An error occurs if the context is not currently set, is not defined in the executable's resources,
+        ///          is set but differs from the executable's resources or the process has package identity.
+        [contract(ApplicationDataContract, 3)]
+        static void SetContextForUnpackaged();
 
         /// Get the context's publisher for the current unpackaged app.
         /// @see SetContextForUnpackaged()
         /// @see ProductContextForUnpackaged
+        /// @note The empty string is returned if the context is not currently set.
+        /// @warning The process' context cannot be set if the process has package identity.
         [contract(ApplicationDataContract, 3)]
         static String PublisherContextForUnpackaged { get; }
 
         /// Get the context's product for the current unpackaged app.
         /// @see SetContextForUnpackaged()
         /// @see PublisherContextForUnpackaged
+        /// @note The empty string is returned if the context is not currently set.
+        /// @warning The process' context cannot be set if the process has package identity.
         [contract(ApplicationDataContract, 3)]
         static String ProductContextForUnpackaged { get; }
 
