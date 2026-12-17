@@ -70,7 +70,15 @@ namespace Test::ABForward
 
             const UINT32 c_Version_MajorMinor{ ABFORWARD_RUNTIME_VERSION_MAJOR << 16 | ABFORWARD_RUNTIME_VERSION_MINOR };
             const PACKAGE_VERSION minVersion{};
-            ::Test::Bootstrap::SetupBootstrapWithVersion(c_Version_MajorMinor, minVersion, false);
+            // ABForward installs published 1.6 NuGet MSIX packages signed with the production Microsoft identity
+            // (8wekyb3d8bbwe), so explicitly configure the bootstrapper for that identity even in test-signed builds.
+            ::Test::Bootstrap::SetupBootstrapWithVersion(
+                c_Version_MajorMinor,
+                minVersion,
+                L"Microsoft.WinAppRuntime.DDLM.",
+                WASDK_PUBLISHER,
+                WASDK_PACKAGE_NAME,
+                L"MicrosoftCorporationII.WinAppRuntime.Main");
 
             return true;
         }
