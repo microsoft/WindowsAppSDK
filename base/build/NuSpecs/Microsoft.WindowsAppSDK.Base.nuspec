@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>Microsoft.WindowsAppSDK.Base</id>
+    <version>0.0.0.0</version>
+    <title>Microsoft Windows App SDK Base Package</title>
+    <authors>Microsoft</authors>
+    <owners>Microsoft</owners>
+    <requireLicenseAcceptance>true</requireLicenseAcceptance>
+    <license type="file">license.txt</license>
+    <projectUrl>https://github.com/microsoft/windowsappsdk</projectUrl>
+    <iconUrl>https://raw.githubusercontent.com/microsoft/WindowsAppSDK/main/assets/WindowsAppSDK64.png</iconUrl>
+    <description>The Windows App SDK empowers all Windows Desktop apps with modern Windows UI, APIs, and platform features, including back-compat support. This is a package that is used as a dependency by other Windows App SDK component packages and not meant to be directly referenced.</description>
+    <copyright>© Microsoft Corporation. All rights reserved.</copyright>
+    <tags>Windows "Windows App SDK" WinAppSDK Bootstrap Deployment DynamicDependencies SelfContained</tags>
+    <dependencies>
+      <group targetFramework="native">
+        <dependency id="Microsoft.Windows.CppWinRT" version="0.0.0" />
+        <dependency id="Microsoft.Windows.SDK.BuildTools" version="0.0.0" />
+        <dependency id="Microsoft.Windows.SDK.BuildTools.MSIX" version="0.0.0" />
+      </group>
+      <group targetFramework="net6.0-windows10.0.17763.0">
+        <dependency id="Microsoft.Windows.SDK.BuildTools" version="0.0.0" />
+        <dependency id="Microsoft.Windows.SDK.BuildTools.MSIX" version="0.0.0" />
+      </group>
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="**" target="" exclude="transport-framework\**;**\*.pdb" />
+  </files>
+</package>

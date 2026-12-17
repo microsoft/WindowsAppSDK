@@ -17,26 +17,14 @@
   <ItemDefinitionGroup>
     <Link>
       <AdditionalDependencies>
-        $(_FoundationLibFolder)\Microsoft.WindowsAppRuntime.lib;
+        $(_FoundationLibFolder)\Microsoft.WindowsAppRuntime.Foundation.lib;
+        delayimp.lib;
         %(AdditionalDependencies);
       </AdditionalDependencies>
+      <DelayLoadDLLs>Microsoft.WindowsAppRuntime.Foundation.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
     </Link>
   </ItemDefinitionGroup>
 
-  <ItemDefinitionGroup Condition="'$(AppxPackage)' != 'true'">
-    <Link>
-      <AdditionalDependencies>
-        $(_FoundationLibFolder)\Microsoft.WindowsAppRuntime.Bootstrap.lib;
-        %(AdditionalDependencies);
-      </AdditionalDependencies>
-    </Link>
-  </ItemDefinitionGroup>
-
-  <Target Name="CopyMicrosoftWindowsAppRuntimeBootstrapdllToOutDir" Condition="'$(AppxPackage)' != 'true'" AfterTargets="Build" BeforeTargets="Binplace">
-    <Copy
-      SourceFiles="$(MSBuildThisFileDirectory)..\..\runtimes\win-$(_WindowsAppSDKFoundationPlatform)\native\Microsoft.WindowsAppRuntime.Bootstrap.dll"
-      SkipUnchangedFiles="true"
-      DestinationFolder="$(OutDir)"/>
-  </Target>
+  <!-- Bootstrap.lib and Bootstrap.dll are now provided by the Microsoft.WindowsAppSDK.Base package -->
 
 </Project>

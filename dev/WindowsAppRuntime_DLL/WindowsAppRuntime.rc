@@ -2,5 +2,9 @@
 // Licensed under the MIT License.
 
 #include <winresrc.h>
+#ifdef WINDOWSAPPSDK_BASE_RUNTIME
 #define VERSIONINFO_FILENAME "Microsoft.WindowsAppRuntime.dll"
+#else
+#define VERSIONINFO_FILENAME "Microsoft.WindowsAppRuntime.Foundation.dll"
+#endif
 #include "build\VersionInfo\AssemblyInfo.ver"

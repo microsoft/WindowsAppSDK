@@ -1,0 +1,12 @@
+; Copyright (c) Microsoft Corporation.
+; Licensed under the MIT License.
+
+EXPORTS
+    DllCanUnloadNow = WINRT_CanUnloadNow PRIVATE
+    DllGetActivationFactory = WINRT_GetActivationFactory PRIVATE
+    DllGetClassObject PRIVATE
+    GetSecurityDescriptorForAppContainerNames
+    GetPackageFilePath
+    GetPackageFilePathInPackageGraph
+    IsPackageFeatureSupported = WindowsAppRuntime_IsPackageFeatureSupported PRIVATE
+    WindowsAppRuntime_IsPackageFeatureSupported

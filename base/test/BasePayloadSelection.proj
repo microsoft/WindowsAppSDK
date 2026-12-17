@@ -1,0 +1,22 @@
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Validate">
+  <PropertyGroup>
+    <Platform>x64</Platform>
+    <TargetPlatformVersion>10.0.26100.0</TargetPlatformVersion>
+    <IntermediateOutputPath>$(FixtureDirectory)\obj\</IntermediateOutputPath>
+    <WindowsAppSDKBasePackageDir>$(FixtureDirectory)\Base\</WindowsAppSDKBasePackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <WindowsAppSdkComponentPackages Include="$(FixtureDirectory)\Feature\" Condition="'$(WithFeature)' == 'true' and '$(FeatureFirst)' == 'true'" />
+    <WindowsAppSdkComponentPackages Include="$(WindowsAppSDKBasePackageDir)" />
+    <WindowsAppSdkComponentPackages Include="$(FixtureDirectory)\Feature\" Condition="'$(WithFeature)' == 'true' and '$(FeatureFirst)' != 'true'" />
+  </ItemGroup>
+  <Import Project="..\build\NuSpecs\Microsoft.WindowsAppSDK.SelfContained.targets" />
+  <Target Name="Validate" DependsOnTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
+    <ItemGroup>
+      <SelectedSupport Include="@(MicrosoftWindowsAppSDKDllFiles)" Condition="'%(Filename)%(Extension)' == 'Microsoft.Internal.FrameworkUdk.dll'" />
+    </ItemGroup>
+    <Error Condition="'@(SelectedSupport->Count())' != '1'" Text="Exactly one support ABI binary must be selected: @(SelectedSupport)" />
+    <Error Condition="'@(SelectedSupport)' != '$(FixtureDirectory)\$(ExpectedProvider)\runtimes-framework\win-x64\native\Microsoft.Internal.FrameworkUdk.dll'" Text="Incorrect support ABI provider: @(SelectedSupport)" />
+  </Target>
+</Project>

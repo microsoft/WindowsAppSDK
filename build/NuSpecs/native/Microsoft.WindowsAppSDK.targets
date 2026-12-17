@@ -9,30 +9,13 @@
     <_FoundationMetadataFolder Condition="'$(WindowsAppSDKAggregatePackage)' == 'true'">$(MSBuildThisFileDirectory)..\..\lib\uap10.0</_FoundationMetadataFolder>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(AppxPackage)' != 'true'">
-    <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.ApplicationModel.DynamicDependency.winmd">
-      <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
-    </Reference>
-  </ItemGroup>
 
-  <ItemGroup Condition="'$(AppxPackage)' == 'true'">
-    <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.ApplicationModel.DynamicDependency.winmd">
-      <Private>false</Private>
-    </Reference>
-  </ItemGroup>
 
-  <ItemGroup>
-    <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.ApplicationModel.WindowsAppRuntime.winmd">
-      <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
-    </Reference>
-  </ItemGroup>
 
   <ItemGroup>
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.ApplicationModel.Background.winmd">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
@@ -47,7 +30,7 @@
   <ItemGroup>
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.AppLifecycle.winmd">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
@@ -78,21 +61,21 @@
   <ItemGroup>
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.Storage.winmd">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.System.Power.winmd">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
   <ItemGroup>
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.Security.AccessControl.winmd">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
@@ -108,7 +91,7 @@
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.System.winmd"
        Condition="Exists('$(_FoundationMetadataFolder)\Microsoft.Windows.System.winmd')">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
@@ -116,14 +99,14 @@
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.PushNotifications.winmd"
        Condition="Exists('$(_FoundationMetadataFolder)\Microsoft.Windows.PushNotifications.winmd')">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
   <ItemGroup>
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Security.Authentication.OAuth.winmd"
        Condition="Exists('$(_FoundationMetadataFolder)\Microsoft.Security.Authentication.OAuth.winmd')">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
@@ -131,7 +114,7 @@
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.Media.Capture.winmd"
        Condition="Exists('$(_FoundationMetadataFolder)\Microsoft.Windows.Media.Capture.winmd')">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
@@ -139,7 +122,7 @@
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.BadgeNotifications.winmd"
        Condition="Exists('$(_FoundationMetadataFolder)\Microsoft.Windows.BadgeNotifications.winmd')">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
@@ -147,7 +130,7 @@
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.Foundation.winmd"
        Condition="Exists('$(_FoundationMetadataFolder)\Microsoft.Windows.Foundation.winmd')">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
@@ -155,22 +138,10 @@
     <Reference Include="$(_FoundationMetadataFolder)\Microsoft.Windows.Storage.Pickers.winmd"
        Condition="Exists('$(_FoundationMetadataFolder)\Microsoft.Windows.Storage.Pickers.winmd')">
       <Private>false</Private>
-      <Implementation>Microsoft.WindowsAppRuntime.dll</Implementation>
+      <Implementation>Microsoft.WindowsAppRuntime.Foundation.dll</Implementation>
     </Reference>
   </ItemGroup>
 
-  <Import Project="$(MSBuildThisFileDirectory)..\Microsoft.WindowsAppSDK.BootstrapCommon.targets" />
-  <Import Project="$(MSBuildThisFileDirectory)WindowsAppSDK-Nuget-Native.Bootstrap.targets" Condition="'$(WindowsAppSdkBootstrapInitialize)' == 'true'"/>
-
-  <Import Project="$(MSBuildThisFileDirectory)..\Microsoft.WindowsAppSDK.UndockedRegFreeWinRTCommon.targets" />
-  <Import Project="$(MSBuildThisFileDirectory)WindowsAppSDK-Nuget-Native.UndockedRegFreeWinRT.targets" Condition="'$(WindowsAppSdkUndockedRegFreeWinRTInitialize)' == 'true'"/>
-
-  <Import Project="$(MSBuildThisFileDirectory)..\Microsoft.WindowsAppSDK.DeploymentManagerCommon.targets" />
-  <Import Project="$(MSBuildThisFileDirectory)WindowsAppSDK-Nuget-Native.DeploymentManager.targets" Condition="'$(WindowsAppSdkDeploymentManagerInitialize)' == 'true'"/>
-
-  <Import Project="$(MSBuildThisFileDirectory)WindowsAppSDK-Nuget-Native.CompatibilitySetter.targets" />
-
-  <Import Project="$(MSBuildThisFileDirectory)..\Microsoft.WindowsAppSDK.AutoInitializerCommon.targets" />
-  <Import Project="$(MSBuildThisFileDirectory)WindowsAppSDK-Nuget-Native.AutoInitializer.targets" Condition="'$(WindowsAppSdkAutoInitialize)' == 'true'"/>
+  <!-- Bootstrapper and auto-initialization targets have moved to the Microsoft.WindowsAppSDK.Base package. -->
 
 </Project>

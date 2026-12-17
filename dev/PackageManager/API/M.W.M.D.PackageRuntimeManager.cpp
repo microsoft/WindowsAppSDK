@@ -8,7 +8,6 @@
 #include "M.W.M.D.PackageSetItemRuntimeDisposition.h"
 #include "M.W.M.D.PackageSetRuntimeDisposition.h"
 
-#include <MddWin11.h>
 #include <MsixDynamicDependency.h>
 #include <wil_msixdynamicdependency.h>
 
@@ -57,16 +56,24 @@ namespace winrt::Microsoft::Windows::Management::Deployment::implementation
     {
         auto createPackageDependencyOptions{ MddCreatePackageDependencyOptions::None };
         WI_SetFlagIf(createPackageDependencyOptions, MddCreatePackageDependencyOptions::DoNotVerifyDependencyResolution, !createOptions.VerifyDependencyResolution());
+        const auto version{ packageSetItem.MinVersion() };
+        PACKAGE_VERSION minVersion{};
+        minVersion.Major = version.Major;
+        minVersion.Minor = version.Minor;
+        minVersion.Build = version.Build;
+        minVersion.Revision = version.Revision;
         wil::unique_process_heap_string packageDependencyId;
-        THROW_IF_FAILED(MddCore::Win11::TryCreatePackageDependency(nullptr, packageSetItem.PackageFamilyName(),
-            packageSetItem.MinVersion(), packageSetItem.ProcessorArchitectureFilter(),
-            createOptions, &packageDependencyId));
+        THROW_IF_FAILED(MddTryCreatePackageDependency(nullptr, packageSetItem.PackageFamilyName().c_str(),
+            minVersion, static_cast<MddPackageDependencyProcessorArchitectures>(packageSetItem.ProcessorArchitectureFilter()),
+            static_cast<MddPackageDependencyLifetimeKind>(createOptions.LifetimeArtifactKind()),
+            createOptions.LifetimeArtifact().c_str(), createPackageDependencyOptions, &packageDependencyId));
 
         auto addPackageDependencyOptions{ MddAddPackageDependencyOptions::None };
         WI_SetFlagIf(addPackageDependencyOptions, MddAddPackageDependencyOptions::PrependIfRankCollision, addOptions.PrependIfRankCollision());
         wil::unique_mdd_package_dependency_context mddPackageDependencyContext{};
         wil::unique_process_heap_string packageFullName;
-        THROW_IF_FAILED(MddCore::Win11::AddPackageDependency(packageDependencyId.get(), addOptions, &mddPackageDependencyContext, &packageFullName));
+        THROW_IF_FAILED(MddAddPackageDependency(packageDependencyId.get(), addOptions.Rank(),
+            addPackageDependencyOptions, &mddPackageDependencyContext, &packageFullName));
 
         auto packageSetItemRuntimeDisposition{ winrt::make<winrt::Microsoft::Windows::Management::Deployment::implementation::PackageSetItemRuntimeDisposition>(
             packageSetItem.Id(), packageFullName.get(), packageDependencyId.get(), mddPackageDependencyContext.get()) };
@@ -77,10 +84,10 @@ namespace winrt::Microsoft::Windows::Management::Deployment::implementation
     void PackageRuntimeManager::RemovePackageSetItem(winrt::Microsoft::Windows::Management::Deployment::PackageSetItemRuntimeDisposition const& packageSetItemRuntimeDisposition)
     {
         const auto packageDependencyContextId{ packageSetItemRuntimeDisposition.PackageDependencyContextId() };
-        MddCore::Win11::RemovePackageDependency(packageDependencyContextId);
+        MddRemovePackageDependency(reinterpret_cast<MDD_PACKAGEDEPENDENCY_CONTEXT>(static_cast<INT_PTR>(packageDependencyContextId.Id)));
 
         const auto packageDependencyId{ packageSetItemRuntimeDisposition.PackageDependencyId() };
-        MddCore::Win11::DeletePackageDependency(packageDependencyId);
+        MddDeletePackageDependency(packageDependencyId.c_str());
     }
 
     void PackageRuntimeManager::Validate(winrt::Microsoft::Windows::Management::Deployment::PackageSet const& packageSet) const
