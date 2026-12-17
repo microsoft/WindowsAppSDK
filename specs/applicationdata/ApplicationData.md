@@ -661,11 +661,21 @@ namespace Microsoft.Windows.Storage
         [method_name("GetDefaultForUnpackaged")]
         static ApplicationData GetForUnpackaged();
 
+        /// Set the context (product and publisher) for the current unpackaged app from the process' executable's resources.
+        /// @see GetForUnpackaged()
+        /// @see PublisherContextForUnpackaged
+        /// @see ProductContextForUnpackaged
+        /// @see SetForUnpackaged(String, String)
+        [contract(ApplicationDataContract, 3)]
+        static void SetContextForUnpackaged();
+
         /// Set the context (product and publisher) for the current unpackaged app.
         /// @see GetForUnpackaged()
         /// @see PublisherContextForUnpackaged
         /// @see ProductContextForUnpackaged
+        /// @see SetForUnpackaged()
         [contract(ApplicationDataContract, 3)]
+        [method_name("SetContextForUnpackagedWithPublisherAndProduct")]
         static void SetContextForUnpackaged(String publisher, String product);
 
         /// Get the context's publisher for the current unpackaged app.
