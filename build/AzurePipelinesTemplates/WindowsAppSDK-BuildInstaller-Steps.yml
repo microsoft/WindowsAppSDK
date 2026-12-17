@@ -273,17 +273,11 @@ steps:
       -DestinationDirectory '$(Build.SourcesDirectory)\$(foundationRepoPath)installer\dev'
   condition: and(succeeded(), ne(variables.SkipInstallerBuild, true))
 
-- task: WinUndockNativeCompiler@1
-  displayName: 'Setup native compiler version override'
-  inputs:
-    microsoftDropReadPat: $(System.AccessToken)
-    compilerPackageName: $(localCompilerOverridePackageName)
-    compilerPackageVersion: $(localCompilerOverridePackageVersion)
-    slnDirectory: $(Build.SourcesDirectory)\$(foundationRepoPath)installer\dev
-    includeUCRT: true
-    ucrtFeedPat: $(System.AccessToken)
-    platform: $(buildPlatform)
-  condition: and(succeeded(), ne(variables.SkipInstallerBuild, true))
+- template: WindowsAppSDK-SetupLkgCompiler-Steps.yml
+  parameters:
+    IsMonobuild: ${{ parameters.IsMonobuild }}
+    solutionDirectory: $(Build.SourcesDirectory)\$(foundationRepoPath)installer\dev
+    condition: and(succeeded(), ne(variables.SkipInstallerBuild, true))
 
 - ${{ if eq(parameters.IsMonobuild, true) }}:
   - task: PowerShell@2
