@@ -100,7 +100,10 @@ steps:
 
 - ${{ if and(parameters.UseTestSigning, not(parameters.IsOfficial), parameters.SignOutput) }}:
   - powershell: |
+      $testPublisher = 'CN=Code Sign Test (DO NOT TRUST), O=Microsoft Corporation, L=Redmond, S=Washington, C=US'
       Write-Host '##vso[task.setvariable variable=WindowsAppSDKRuntimePublisherId]125rzkzqaqjwj'
+      Write-Host "##vso[task.setvariable variable=WindowsAppSDKRuntimePublisher]$testPublisher"
+      & '$(Build.SourcesDirectory)\build\scripts\New-RuntimeTestCertificate.ps1' -Subject $testPublisher
     displayName: 'Select test runtime publisher identity'
 
 - task: PowerShell@2

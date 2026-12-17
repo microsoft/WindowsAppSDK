@@ -127,6 +127,7 @@
     <PackageCertificateKeyFile>$(RepoTestCertificatePFX)</PackageCertificateKeyFile>
     <PackageCertificatePassword>$(RepoTestCertificatePassword)</PackageCertificatePassword>
   </PropertyGroup>
+  <Import Project="..\..\DeploymentTestIdentity.props" />
   <Import Project="$(RepoRoot)\MakeMsix.targets" />
   <ItemGroup>
     <Xml Include="appxmanifest.xml" />

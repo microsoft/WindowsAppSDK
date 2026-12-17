@@ -192,6 +192,51 @@
   <Target Name="CopyFiles" AfterTargets="Build">
     <Copy SkipUnchangedFiles="true" SourceFiles="DeploymentTests.testdef" DestinationFolder="$(OutDir)" />
   </Target>
+  <Target Name="AlignDeploymentTestIdentity" AfterTargets="CopyFiles" Condition="'$(WindowsAppSDKRuntimePublisher)' != ''">
+    <Error Condition="!Exists('$(RepoRuntimeTestCertificatePFX)')" Text="$(RepoRuntimeTestCertificatePFX) not found. Run build\scripts\New-RuntimeTestCertificate.ps1 before building." />
+    <Error Condition="!Exists('$(RepoRuntimeTestCertificateCER)')" Text="$(RepoRuntimeTestCertificateCER) not found. Run build\scripts\New-RuntimeTestCertificate.ps1 before building." />
+    <Error Condition="!Exists('$(RepoRuntimeTestCertificatePWD)')" Text="$(RepoRuntimeTestCertificatePWD) not found. Run build\scripts\New-RuntimeTestCertificate.ps1 before building." />
+
+    <!-- Stage the runtime test certificate so WindowsAppSDK-RunTests-Steps.yml trusts it on test VMs. -->
+    <Copy SourceFiles="$(RepoRuntimeTestCertificateCER)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+
+    <!-- Rewrite copied TAEF UAP host manifests in $(TargetDir) to match the configured runtime publisher. -->
+    <ItemGroup>
+      <_DeploymentHostManifests Include="$(MSBuildThisFileDirectory)Deployment-Capabilities-AppxManifest.xml" />
+      <_DeploymentHostManifests Include="$(MSBuildThisFileDirectory)Deployment-NoCapabilities-AppxManifest.xml" />
+      <_DeploymentHostManifests Include="$(MSBuildThisFileDirectory)Deployment-RealNameFramework-AppxManifest.xml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_DeploymentHostManifests)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="false" />
+    <XmlPoke
+      XmlInputPath="$(TargetDir)%(_DeploymentHostManifests.Filename)%(_DeploymentHostManifests.Extension)"
+      Namespaces="&lt;Namespace Prefix='p' Uri='http://schemas.microsoft.com/appx/manifest/foundation/windows10' /&gt;"
+      Query="/p:Package/p:Identity/@Publisher | /p:Package/p:Dependencies/p:PackageDependency[not(starts-with(@Name, 'Microsoft.VCLibs.'))]/@Publisher"
+      Value="$(WindowsAppSDKRuntimePublisher)" />
+
+    <!-- Build an aligned real-name framework MSIX (no embedded packages) for Combined_DDLMWindowsAppRuntimeFramework
+         without changing the shared Microsoft.WindowsAppRuntime.Framework.msix used by other test suites. -->
+    <PropertyGroup>
+      <_RealNameFrameworkWorkDir>$(IntDir)RealNameFrameworkMsix</_RealNameFrameworkWorkDir>
+      <_RealNameFrameworkSourceDir>$(OutDir)..\Microsoft.WindowsAppRuntime.Framework\msix</_RealNameFrameworkSourceDir>
+      <_RealNameFrameworkOutDir>$(OutDir)..\Deployment.WindowsAppRuntime.Test.RealNameFramework</_RealNameFrameworkOutDir>
+      <_RealNameFrameworkMsix>$(_RealNameFrameworkOutDir)\Deployment.WindowsAppRuntime.Test.RealNameFramework.msix</_RealNameFrameworkMsix>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_RealNameFrameworkSourceDir)\appxmanifest.xml')" Text="Expected staged real-name framework manifest at $(_RealNameFrameworkSourceDir)\appxmanifest.xml" />
+    <RemoveDir Directories="$(_RealNameFrameworkWorkDir)" Condition="Exists('$(_RealNameFrameworkWorkDir)')" />
+    <ItemGroup>
+      <_RealNameFrameworkFiles Include="$(_RealNameFrameworkSourceDir)\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_RealNameFrameworkFiles)" DestinationFiles="@(_RealNameFrameworkFiles->'$(_RealNameFrameworkWorkDir)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <XmlPoke
+      XmlInputPath="$(_RealNameFrameworkWorkDir)\appxmanifest.xml"
+      Namespaces="&lt;Namespace Prefix='p' Uri='http://schemas.microsoft.com/appx/manifest/foundation/windows10' /&gt;"
+      Query="/p:Package/p:Identity/@Publisher | /p:Package/p:Dependencies/p:PackageDependency[not(starts-with(@Name, 'Microsoft.VCLibs.'))]/@Publisher"
+      Value="$(WindowsAppSDKRuntimePublisher)" />
+    <MakeDir Directories="$(_RealNameFrameworkOutDir)" Condition="!Exists('$(_RealNameFrameworkOutDir)')" />
+    <Exec Command="makeappx.exe pack /o /h SHA256 /d &quot;$(_RealNameFrameworkWorkDir)&quot; /p &quot;$(_RealNameFrameworkMsix)&quot;" />
+    <Message Text="AlignDeploymentTestIdentity: Signing $(_RealNameFrameworkMsix) with $(RepoRuntimeTestCertificatePFX)" Importance="normal" />
+    <Exec Command="signtool.exe sign /fd SHA256 /f &quot;$(RepoRuntimeTestCertificatePFX)&quot; /p &quot;$(RepoRuntimeTestCertificatePassword)&quot; &quot;$(_RealNameFrameworkMsix)&quot;" EchoOff="true" />
+  </Target>
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
       <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
