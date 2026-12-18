@@ -22,6 +22,7 @@ trigger:
       - dev/Detours/**
       - dev/PushNotifications/PushNotificationsLongRunningTask.ProxyStub/**
       - build/VersionInfo/**
+      - build/Test-ComponentPackage.ps1
       - build/AzurePipelinesTemplates/**
       - tools/TerminalVelocity/**
       - eng/PackageReference/FrameworkUdk/**

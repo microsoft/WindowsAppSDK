@@ -527,13 +527,6 @@ Try {
             -Source (Join-Path $BasePath 'build') `
             -dest (Join-Path $ComponentBasePath 'buildTransitive')
 
-        # Copy transport package specific props / targets after we are done copying
-        # for the other package.
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.TransportPackage.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.TransportPackage.props" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.TransportPackage.targets" -Destination "$BasePath\build\native"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.TransportPackage.props" -Destination "$BasePath\build\native"
-
         build\Scripts\RobocopyWrapper.ps1 `
             -Source (Join-Path $BasePath 'lib\uap10.0') `
             -dest (Join-Path $ComponentBasePath 'metadata')
@@ -554,6 +547,12 @@ Try {
 
         foreach($platformToRun in $platform.Split(","))
         {
+            foreach ($helper in @('PushNotificationsLongRunningTask', 'PushNotificationsLongRunningTask.StartupTask'))
+            {
+                $helperDirectory = "$ComponentBasePath\tools\framework\win-$platformToRun\$helper"
+                $null = New-Item -ItemType Directory -Path $helperDirectory -Force
+                Copy-Item -LiteralPath "$PSScriptRoot\$BasePath\runtimes\win10-$platformToRun\native\$helper.exe" -Destination $helperDirectory -Force
+            }
             build\Scripts\RobocopyWrapper.ps1 `
                 -Source "$PSScriptRoot\$BasePath\lib\win10-$platformToRun" `
                 -dest "$ComponentBasePath\lib\native\$platformToRun"
@@ -611,22 +610,6 @@ Try {
     }
     if (($AzureBuildStep -eq "all") -Or ($AzureBuildStep -eq "PackNuget"))
     {
-        # Remove ProjectCapability for the one in the transport package
-        $propsFilePath = (Join-Path $BasePath 'build\Microsoft.WindowsAppSDK.Foundation.props')
-        [xml]$wasFoundationProps = Get-Content -Encoding UTF8 -Path $propsFilePath
-        foreach ($projectCapability in $wasFoundationProps.Project.SelectNodes("*[local-name()='ItemGroup']/*[local-name()='ProjectCapability']"))
-        {
-            if ($projectCapability.Id -eq "VersionSpecific")
-            {
-                $wasFoundationProps.Project.RemoveChild($projectCapability.ParentNode)
-                break
-            }
-        }
-        # Note: For some reason, the Save method does not work by default
-        # with the path relative to the current working directory.
-        # So we prepend the current working directory to the path.
-        $wasFoundationProps.Save((Join-Path $PWD $propsFilePath))
-
         # Fix up ProjectCapability versions
         $FoundationBuildPaths = @(
             'build',
@@ -635,7 +618,7 @@ Try {
 
         foreach ($BuildPath in $FoundationBuildPaths)
         {
-            # Keep ProjectCapability and update the version for the one in the component package
+            # Update the version-specific component capability.
             $propsFilePath = (Join-Path $ComponentBasePath "$BuildPath\Microsoft.WindowsAppSDK.Foundation.props")
             [xml]$wasFoundationProps = Get-Content -Encoding UTF8 -Path $propsFilePath
             foreach ($projectCapability in $wasFoundationProps.Project.SelectNodes("*[local-name()='ItemGroup']/*[local-name()='ProjectCapability']"))
@@ -646,23 +629,6 @@ Try {
                 }
             }
             $wasFoundationProps.Save((Join-Path $PWD $propsFilePath))
-        }
-
-        $nuspecPath = "BuildOutput\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec"
-        Copy-Item -Path ".\build\NuSpecs\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec" -Destination $nuspecPath
-
-        # Add the version to the nuspec.
-        [xml]$publicNuspec = Get-Content -Path $nuspecPath
-        $publicNuspec.package.metadata.version = $PackageVersion
-        Set-Content -Value $publicNuspec.OuterXml $nuspecPath
-
-        # Make the foundation transport package.
-        nuget pack $nuspecPath -BasePath $BasePath -OutputDirectory $OutputDirectory
-
-        if ($lastexitcode -ne 0)
-        {
-            write-host "ERROR: nuget.exe pack $nuspecPath FAILED."
-            exit 1
         }
 
         $nuspecPath = "BuildOutput\Microsoft.WindowsAppSDK.Foundation.nuspec"
@@ -690,7 +656,7 @@ Try {
 
         Set-Content -Value $publicNuspec.OuterXml $nuspecPath
 
-        # Make the foundation transport package.
+        # Pack the Foundation component.
         nuget pack $nuspecPath -BasePath $ComponentBasePath -OutputDirectory $OutputDirectory
 
         if ($lastexitcode -ne 0)
@@ -698,6 +664,7 @@ Try {
             write-host "ERROR: nuget.exe pack $nuspecPath FAILED."
             exit 1
         }
+        & "$PSScriptRoot\build\Test-ComponentPackage.ps1" -PackagePath (Join-Path $OutputDirectory "Microsoft.WindowsAppSDK.Foundation.$ComponentPackageVersion.nupkg")
     }
     if (($AzureBuildStep -eq "all") -Or ($AzureBuildStep -eq "BuildTemplates"))
     {

@@ -130,7 +130,7 @@ stages:
                       -Channel '${{ parameters.BuildType }}' -Configuration Release -Platform '${{ platform }}' `
                       -AdditionalMSBuildArguments '/p:RunCodeAnalysis=${{ parameters.runStaticAnalysis }}'
           - task: PowerShell@2
-            displayName: Stage Base SDK and transport
+            displayName: Stage Base component
             inputs:
               filePath: '$(REPOROOT)\base\build\BuildBase.ps1'
               arguments: >
@@ -138,6 +138,18 @@ stages:
                 -Configuration Release -Platform "x64,x86,arm64,arm64ec"
                 -LicenseFile "$(Pipeline.Workspace)\s\WinAppSDK\Build\WindowsAppSDK\NuGetLicense\${{ iif(eq(parameters.BuildType, 'stable'), 'release', 'preview') }}\license.txt"
               workingDirectory: '$(REPOROOT)'
+          - task: CopyFiles@2
+            displayName: Stage Base symbols separately from the component package
+            inputs:
+              SourceFolder: '$(REPOROOT)\BuildOutput\Release'
+              Contents: '**\*.pdb'
+              TargetFolder: '$(Build.ArtifactStagingDirectory)\symbols\Base'
+          - template: ../../../build/AzurePipelinesTemplates/WindowsAppSDK-PublishSymbol-Wrapper.yml
+            parameters:
+              IsMonobuild: ${{ parameters.IsMonobuild }}
+              InnerParams:
+                SearchPattern: '$(Build.ArtifactStagingDirectory)\symbols\Base\**\*.pdb'
+                IsOfficial: ${{ parameters.IsOfficial }}
           - ${{ if parameters.SignOutput }}:
               - template: ../../../build/AzurePipelinesTemplates/WindowsAppSDK-EsrpCodeSigning-Wrapper.yml
                 parameters:
@@ -148,11 +160,11 @@ stages:
                     Pattern: |
                       **/Microsoft.WindowsAppRuntime*.dll
                       **/Microsoft.Windows.ApplicationModel.*.Projection.dll
-                      **/transport-framework/**/*.dll
-                      **/transport-framework/**/*.exe
+                      **/tools/framework/**/*.dll
+                      **/tools/framework/**/*.exe
                     KeyCode: CP-230012
           - task: PowerShell@2
-            displayName: Pack Base SDK and transport
+            displayName: Pack Base component
             inputs:
               filePath: '$(REPOROOT)\base\build\BuildBase.ps1'
               arguments: -Step PackBaseNuget -PackageVersion "$(WindowsAppSDKNugetPackageVersion)"
@@ -188,15 +200,13 @@ stages:
                 Add-Type -AssemblyName System.IO.Compression.FileSystem
                 $output = '$(ob_outputDirectory)'
                 $null = New-Item -ItemType Directory -Path "$output\NugetPackages" -Force
-                foreach ($id in @('Microsoft.WindowsAppSDK.Base', 'Microsoft.WindowsAppSDK.Base.TransportPackage')) {
-                  $package = '$(REPOROOT)\BuildOutput\' + $id + '.$(WindowsAppSDKNugetPackageVersion).nupkg'
-                  Copy-Item -LiteralPath $package -Destination "$output\NugetPackages"
-                  [System.IO.Compression.ZipFile]::ExtractToDirectory($package, "$output\BuildOutput\$id")
-                }
+                $package = '$(REPOROOT)\BuildOutput\Microsoft.WindowsAppSDK.Base.$(WindowsAppSDKNugetPackageVersion).nupkg'
+                Copy-Item -LiteralPath $package -Destination "$output\NugetPackages"
+                [System.IO.Compression.ZipFile]::ExtractToDirectory($package, "$output\BuildOutput\Microsoft.WindowsAppSDK.Base")
                 Copy-Item -LiteralPath '$(WindowsAppSDKVersionContractPath)' -Destination $output
           - ${{ if parameters.PushPackageToInternalFeed }}:
               - task: NuGetCommand@2
-                displayName: Publish Base packages to the component feed
+                displayName: Publish Base component to the feed
                 inputs:
                   command: push
                   packagesToPush: '$(ob_outputDirectory)\NugetPackages\*.nupkg'

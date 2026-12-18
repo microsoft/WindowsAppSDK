@@ -146,13 +146,10 @@ try {
         Set-Content -LiteralPath $owner -Value $stage -Encoding ascii
         Copy-Required "$PSScriptRoot\NuSpecs\*.targets" "$stage\build"
         Copy-Required "$PSScriptRoot\NuSpecs\Microsoft.WindowsAppSDK.Base.props" "$stage\build"
-        Copy-Required "$PSScriptRoot\NuSpecs\Microsoft.WindowsAppSDK.Base.TransportPackage.props" "$stage\build"
         Copy-Required "$PSScriptRoot\NuSpecs\native\*" "$stage\build\native"
         Copy-Required "$PSScriptRoot\NuSpecs\cmake\*" "$stage\build\cmake"
         Copy-Required "$PSScriptRoot\NuSpecs\Microsoft.WindowsAppSDK.Base.Native.props" "$stage\build\native"
         Move-Item -LiteralPath "$stage\build\native\Microsoft.WindowsAppSDK.Base.Native.props" -Destination "$stage\build\native\Microsoft.WindowsAppSDK.Base.props" -Force
-        Copy-Required "$PSScriptRoot\NuSpecs\Microsoft.WindowsAppSDK.Base.TransportPackage.props" "$stage\build\native"
-        Copy-Required "$PSScriptRoot\NuSpecs\Microsoft.WindowsAppSDK.Base.TransportPackage.targets" "$stage\build\native"
         Copy-Required "$stage\build\*" "$stage\buildTransitive"
         Copy-Required "$repoRoot\base\dev\include\*" "$stage\include"
         Copy-Required "$repoRoot\dev\Common\WindowsAppRuntimeBaseDirectoryAutoInitializer.cs" "$stage\include"
@@ -162,10 +159,8 @@ try {
         Copy-Required "$PSScriptRoot\NuSpecs\package.appxfragment" "$stage\runtimes-framework"
         foreach ($architecture in $platforms) {
             $nativeOutput = "$repoRoot\BuildOutput\$Configuration\$architecture"
-            foreach ($extension in @('dll', 'pdb')) {
-                Copy-Required "$nativeOutput\WindowsAppRuntime_BaseDLL\Microsoft.WindowsAppRuntime.$extension" "$stage\runtimes-framework\win-$architecture\native"
-                Copy-Required "$nativeOutput\WindowsAppRuntime_BootstrapDLL\Microsoft.WindowsAppRuntime.Bootstrap.$extension" "$stage\runtimes\win-$architecture\native"
-            }
+            Copy-Required "$nativeOutput\WindowsAppRuntime_BaseDLL\Microsoft.WindowsAppRuntime.dll" "$stage\runtimes-framework\win-$architecture\native"
+            Copy-Required "$nativeOutput\WindowsAppRuntime_BootstrapDLL\Microsoft.WindowsAppRuntime.Bootstrap.dll" "$stage\runtimes\win-$architecture\native"
             Copy-Required "$NugetPackageDirectory\Microsoft.FrameworkUdk\$frameworkUdkVersion\runtimes\win10-$architecture\native\Microsoft.Internal.FrameworkUdk.dll" "$stage\runtimes-framework\win-$architecture\native"
             foreach ($helper in @(
                     @{ Name = 'DynamicDependency.DataStore'; Extension = 'exe' },
@@ -174,9 +169,7 @@ try {
                     @{ Name = 'DynamicDependencyLifetimeManager.ProxyStub'; Extension = 'dll' },
                     @{ Name = 'DynamicDependencyLifetimeManagerShadow'; Extension = 'exe' },
                     @{ Name = 'DeploymentAgent'; Extension = 'exe' })) {
-                foreach ($extension in @($helper.Extension, 'pdb')) {
-                    Copy-Required "$nativeOutput\$($helper.Name)\$($helper.Name).$extension" "$stage\transport-framework\win-$architecture\$($helper.Name)"
-                }
+                Copy-Required "$nativeOutput\$($helper.Name)\$($helper.Name).$($helper.Extension)" "$stage\tools\framework\win-$architecture\$($helper.Name)"
             }
             foreach ($library in @('WindowsAppRuntime_BaseDLL\Microsoft.WindowsAppRuntime.lib',
                     'WindowsAppRuntime_BootstrapDLL\Microsoft.WindowsAppRuntime.Bootstrap.lib')) {
@@ -213,11 +206,7 @@ try {
         $nuspecPath = Join-Path $OutputDirectory 'Microsoft.WindowsAppSDK.Base.nuspec'
         $nuspec.Save($nuspecPath)
         Invoke-Checked 'nuget' @('pack', $nuspecPath, '-BasePath', $stage, '-OutputDirectory', $OutputDirectory, '-NonInteractive')
-        [xml]$transport = Get-Content -LiteralPath "$PSScriptRoot\NuSpecs\Microsoft.WindowsAppSDK.Base.TransportPackage.nuspec" -Raw
-        $transport.package.metadata.version = $PackageVersion
-        $transportPath = Join-Path $OutputDirectory 'Microsoft.WindowsAppSDK.Base.TransportPackage.nuspec'
-        $transport.Save($transportPath)
-        Invoke-Checked 'nuget' @('pack', $transportPath, '-BasePath', $stage, '-OutputDirectory', $OutputDirectory, '-NonInteractive')
+        & "$repoRoot\build\Test-ComponentPackage.ps1" -PackagePath (Join-Path $OutputDirectory "Microsoft.WindowsAppSDK.Base.$PackageVersion.nupkg")
     }
 } finally {
     $env:WindowsAppSDKBinaryVersion = $previousBinaryVersion

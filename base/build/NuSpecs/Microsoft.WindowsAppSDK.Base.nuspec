@@ -26,6 +26,6 @@
     </dependencies>
   </metadata>
   <files>
-    <file src="**" target="" exclude="transport-framework\**;**\*.pdb" />
+    <file src="**" target="" exclude="**\*.pdb" />
   </files>
 </package>

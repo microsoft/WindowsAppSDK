@@ -73,7 +73,10 @@ foreach ($library in $assets.libraries.PSObject.Properties.Name) {
     }
 }
 foreach ($file in @('Microsoft.WindowsAppRuntime.Bootstrap.dll', 'Microsoft.WindowsAppRuntime.Bootstrap.Net.dll',
-        'Microsoft.WindowsAppRuntime.Foundation.dll')) {
+        'Microsoft.WindowsAppRuntime.Foundation.dll', 'DeploymentAgent.exe',
+        'DynamicDependency.DataStore.exe', 'DynamicDependency.DataStore.ProxyStub.dll',
+        'DynamicDependencyLifetimeManager.exe', 'DynamicDependencyLifetimeManager.ProxyStub.dll',
+        'DynamicDependencyLifetimeManagerShadow.exe')) {
     if (Get-ChildItem -LiteralPath "$run\bin" -Filter $file -Recurse) { throw "Unexpected Base-only output: $file" }
 }
 $executable = Get-ChildItem -LiteralPath "$run\bin" -Filter BaseOnly.exe -Recurse | Select-Object -First 1
