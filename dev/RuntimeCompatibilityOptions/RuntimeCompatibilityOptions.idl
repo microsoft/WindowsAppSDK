@@ -166,6 +166,7 @@ namespace Microsoft.Windows.ApplicationModel.WindowsAppRuntime
         CollectionViewSource_Shaping = 66259545,
         Xaml_ProfilerTracingAndResourceSnapshots = 66297133,
         Xaml_ElementIdentityEtwEvents = 66298171,
+        VideoScaler_V2Apis = 66362046,
     };
 
     /// Represents a version of the Windows App Runtime.
