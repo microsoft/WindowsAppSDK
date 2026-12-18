@@ -126,14 +126,18 @@ if (($AzureBuildStep -eq 'all') -or ($AzureBuildStep -eq 'PackNuget')) {
         }
     }
 
-    function Resolve-VersionExpression([string]$Value) {
+    function Resolve-VersionExpression([string]$Value, [string[]]$Resolving = @()) {
         $resolved = $Value
         foreach ($propertyMatch in [regex]::Matches($Value, '\$\(([^)]+)\)')) {
             $propertyName = $propertyMatch.Groups[1].Value
+            if ($Resolving -contains $propertyName) {
+                throw "Cyclic package version property: '$propertyName'."
+            }
             if (-not $msbuildProps.ContainsKey($propertyName)) {
                 throw "Package version property '$propertyName' was not found."
             }
-            $resolved = $resolved.Replace($propertyMatch.Value, $msbuildProps[$propertyName])
+            $propertyValue = Resolve-VersionExpression $msbuildProps[$propertyName] ($Resolving + $propertyName)
+            $resolved = $resolved.Replace($propertyMatch.Value, $propertyValue)
         }
         return $resolved
     }
@@ -437,7 +441,7 @@ Try {
 
             Copy-Item -path "BuildOutput\$configurationForMrtAndAnyCPU\$platformToRun\mrm\MRM.lib" -destination "$BasePath\lib\win10-$platformToRun" -force
 
-            if($platformToRun -eq "x86")
+            if($platformToRun -eq $platform.Split(",")[0])
             {
                 Copy-Item -path "BuildOutput\$configurationForMrtAndAnyCPU\$platformToRun\Microsoft.Windows.ApplicationModel.Resources.Projection\Microsoft.Windows.ApplicationModel.Resources.Projection.dll" -destination "$BasePath\lib\net6.0-windows10.0.17763.0" -force
                 Copy-Item -path "BuildOutput\$configurationForMrtAndAnyCPU\$platformToRun\Microsoft.Windows.ApplicationModel.Resources.Projection\Microsoft.Windows.ApplicationModel.Resources.Projection.pdb" -destination "$BasePath\lib\net6.0-windows10.0.17763.0" -force
@@ -610,7 +614,7 @@ Try {
         # Remove ProjectCapability for the one in the transport package
         $propsFilePath = (Join-Path $BasePath 'build\Microsoft.WindowsAppSDK.Foundation.props')
         [xml]$wasFoundationProps = Get-Content -Encoding UTF8 -Path $propsFilePath
-        foreach ($projectCapability in $wasFoundationProps.Project.ItemGroup.ProjectCapability)
+        foreach ($projectCapability in $wasFoundationProps.Project.SelectNodes("*[local-name()='ItemGroup']/*[local-name()='ProjectCapability']"))
         {
             if ($projectCapability.Id -eq "VersionSpecific")
             {
@@ -621,8 +625,7 @@ Try {
         # Note: For some reason, the Save method does not work by default
         # with the path relative to the current working directory.
         # So we prepend the current working directory to the path.
-        $propsFileSavePath = Join-Path $PWD $propsFilePath
-        $wasFoundationProps.Save($propsFileSavePath)
+        $wasFoundationProps.Save((Join-Path $PWD $propsFilePath))
 
         # Fix up ProjectCapability versions
         $FoundationBuildPaths = @(
@@ -635,14 +638,14 @@ Try {
             # Keep ProjectCapability and update the version for the one in the component package
             $propsFilePath = (Join-Path $ComponentBasePath "$BuildPath\Microsoft.WindowsAppSDK.Foundation.props")
             [xml]$wasFoundationProps = Get-Content -Encoding UTF8 -Path $propsFilePath
-            foreach ($projectCapability in $wasFoundationProps.Project.ItemGroup.ProjectCapability)
+            foreach ($projectCapability in $wasFoundationProps.Project.SelectNodes("*[local-name()='ItemGroup']/*[local-name()='ProjectCapability']"))
             {
                 if ($projectCapability.Id -eq "VersionSpecific")
                 {
                     $projectCapability.Include = "Microsoft.WindowsAppSDK.Foundation.$ComponentPackageVersion"
                 }
             }
-            $wasFoundationProps.Save($propsFileSavePath)
+            $wasFoundationProps.Save((Join-Path $PWD $propsFilePath))
         }
 
         $nuspecPath = "BuildOutput\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec"

@@ -33,12 +33,14 @@ function PublishFile {
 
     $sourcePath = [string]$source
     $buildOutputPrefix = "$FullBuildOutput\"
-    if (($Platform -ieq 'arm64ec') -and
-        $sourcePath.StartsWith($buildOutputPrefix, [StringComparison]::OrdinalIgnoreCase))
+    if ($sourcePath.StartsWith($buildOutputPrefix, [StringComparison]::OrdinalIgnoreCase))
     {
         $relativeSource = $sourcePath.Substring($buildOutputPrefix.Length)
-        if (($relativeSource -like '*.Projection\*') -or
-                ($relativeSource -like 'Microsoft.WindowsAppRuntime.Bootstrap.Net\*'))
+        if ($relativeSource -like 'Microsoft.WindowsAppRuntime.Bootstrap.Net\*')
+        {
+            $source = Join-Path "$BuildOutputDir\$Configuration\AnyCPU" $relativeSource
+        }
+        elseif (($Platform -ieq 'arm64ec') -and ($relativeSource -like '*.Projection\*'))
         {
             $source = Join-Path $FullManagedBuildOutput $relativeSource
         }
