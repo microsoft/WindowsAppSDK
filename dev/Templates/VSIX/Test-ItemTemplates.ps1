@@ -66,6 +66,9 @@ try {
     }
 
     foreach ($template in $templates) {
+        if ($template.FullName -notmatch '^ItemTemplates/CSharp/WinUI/1033/') {
+            throw "Item template must be in the CSharp/WinUI/1033 category: $($template.FullName)."
+        }
         $templateText = Read-ZipText $vsix $template.FullName
         if ($templateText -match 'FIXME-') {
             throw "Unresolved VS package resource registration in $($template.FullName)."
