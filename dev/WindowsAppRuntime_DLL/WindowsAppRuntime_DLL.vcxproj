@@ -38,7 +38,8 @@
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
-    <ProjectGuid>{B73AD907-6164-4294-88FB-F3C9C10DA1F1}</ProjectGuid>
+    <ProjectGuid Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'">{B73AD907-6164-4294-88FB-F3C9C10DA1F1}</ProjectGuid>
+    <ProjectGuid Condition="'$(WindowsAppSDKBaseRuntime)' == 'true'">{64520864-9D91-4AC5-A22C-5EE4B5CB7847}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>Microsoft.WindowsAppRuntime</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
@@ -91,35 +92,51 @@
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup Condition="'$(WindowsAppSDKBaseRuntime)' == 'true'">
+    <MicrosoftFrameworkUdkPackageVersion>$(MicrosoftWindowsAppSDKBaseFrameworkUdkPackageVersion)</MicrosoftFrameworkUdkPackageVersion>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(WindowsAppSDKBaseRuntime)' == 'true' and '$(WindowsAppSDKBaseVersionInfoDirectory)' != ''">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(WindowsAppSDKBaseVersionInfoDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WINDOWSAPPSDK_BASE_VERSIONINFO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
-  <ImportGroup Label="Shared">
+  <ImportGroup Label="Foundation" Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'">
     <Import Project="..\AccessControl\AccessControl.vcxitems" Label="AccessControl" />
     <Import Project="..\AppLifecycle\AppLifecycle.vcxitems" Label="AppLifecycle" />
     <Import Project="..\ApplicationData\ApplicationData.vcxitems" Label="Shared" />
     <Import Project="..\PushNotifications\PushNotifications.vcxitems" Label="PushNotifications" />
     <Import Project="..\AppNotifications\AppNotifications.vcxitems" Label="AppNotifications" />
     <Import Project="..\AppNotifications\AppNotificationBuilder\AppNotificationBuilder.vcxitems" Label="AppNotificationBuilder" />
-    <Import Project="..\DynamicDependency\API\DynamicDependency.vcxitems" Label="Shared" />
-    <Import Project="..\UndockedRegFreeWinRT\UndockedRegFreeWinRT.vcxitems" Label="Shared" />
-    <Import Project="..\Common\Common.vcxitems" Label="Shared" />
     <Import Project="..\PowerNotifications\PowerNotifications.vcxitems" Label="Shared" />
-    <Import Project="..\Deployment\Deployment.vcxitems" Label="Deployment" />
-    <Import Project="..\Licensing\Licensing.vcxitems" Label="Shared" />
     <Import Project="..\EnvironmentManager\API\Microsoft.Process.Environment.vcxitems" Label="EnvironmentManager" />
     <Import Project="..\EnvironmentManager\ChangeTracker\ChangeTracker.vcxitems" Label="ChangeTracker" />
     <Import Project="..\OAuth\OAuth.vcxitems" Label="OAuth" />
-    <Import Project="..\VersionInfo\VersionInfo.vcxitems" Label="VersionInfo" />
     <Import Project="..\PackageManager\API\PackageManager.vcxitems" Label="Shared" />
     <Import Project="..\BackgroundTask\BackgroundTaskBuilder\BackgroundTaskBuilder.vcxitems" Label="Shared" />
     <Import Project="..\Interop\CameraCaptureUI\CameraCaptureUI\CameraCaptureUI.vcxitems" />
     <Import Project="..\Notifications\BadgeNotifications\BadgeNotifications.vcxitems" Label="BadgeNotifications" />
     <Import Project="..\Notifications\BaseNotifications\BaseNotifications.vcxitems" Label="BaseNotifications" />
-    <Import Project="..\RuntimeCompatibilityOptions\RuntimeCompatibilityOptions.vcxitems" Label="Shared" />
     <Import Project="..\Interop\StoragePickers\StoragePickers.vcxitems" />
     <Import Project="..\Decimal\Decimal.vcxitems" Label="Shared" />
     <Import Project="..\Package\Package.vcxitems" Label="Shared" />
   </ImportGroup>
+  <ImportGroup Label="Base" Condition="'$(WindowsAppSDKBaseRuntime)' == 'true'">
+    <Import Project="..\DynamicDependency\API\DynamicDependency.vcxitems" Label="Shared" />
+    <Import Project="..\UndockedRegFreeWinRT\UndockedRegFreeWinRT.vcxitems" Label="Shared" />
+    <Import Project="..\Deployment\Deployment.vcxitems" Label="Shared" />
+    <Import Project="..\Licensing\Licensing.vcxitems" Label="Shared" />
+    <Import Project="..\VersionInfo\VersionInfo.vcxitems" Label="Shared" />
+    <Import Project="..\RuntimeCompatibilityOptions\RuntimeCompatibilityOptions.vcxitems" Label="Shared" />
+  </ImportGroup>
+  <ImportGroup Label="Common">
+    <Import Project="..\Common\Common.vcxitems" Label="Shared" />
+  </ImportGroup>
+  <ItemGroup Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'">
+    <ClCompile Remove="$(RepoRoot)\dev\Common\WindowsAppRuntime.SelfContained.cpp;$(RepoRoot)\dev\Common\WindowsAppRuntime.VersionInfo.cpp" />
+  </ItemGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
@@ -162,6 +179,9 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">
     <TargetName>Microsoft.WindowsAppRuntime</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'">
+    <TargetName>Microsoft.WindowsAppRuntime.Foundation</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -294,9 +314,11 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="dllmain.cpp" />
-    <ClCompile Include="COMExports.cpp" />
-    <ClCompile Include="WindowsAppRuntime_EnsureIsLoaded.cpp" />
+    <ClCompile Include="dllmain.cpp" Condition="'$(WindowsAppSDKBaseRuntime)' == 'true'" />
+    <ClCompile Include="BaseCOMExports.cpp" Condition="'$(WindowsAppSDKBaseRuntime)' == 'true'" />
+    <ClCompile Include="WindowsAppRuntime_EnsureIsLoaded.cpp" Condition="'$(WindowsAppSDKBaseRuntime)' == 'true'" />
+    <ClCompile Include="FoundationDllMain.cpp" Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'" />
+    <ClCompile Include="COMExports.cpp" Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
@@ -311,18 +333,29 @@
   <ItemGroup>
     <ResourceCompile Include="WindowsAppRunTime.rc">
       <AdditionalIncludeDirectories>$(RepoRoot);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions Condition="'$(WindowsAppSDKBaseRuntime)' == 'true'">WINDOWSAPPSDK_BASE_RUNTIME;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ResourceCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="WindowsAppRuntime.def" />
     <None Include="packages.config" />
   </ItemGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(WindowsAppSDKBaseRuntime)' == 'true'">
+    <ProjectReference Include="..\PushNotifications\PushNotificationsLongRunningTask.ProxyStub\PushNotificationsLongRunningTask.ProxyStub.vcxproj">
+      <Project>{bf3fced0-cadb-490a-93a7-4d90e1f45ab0}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
     <ProjectReference Include="..\Detours\Detours.vcxproj">
       <Project>{d6bc25c5-1aa7-4c4a-a02c-b42dedbfea33}</Project>
     </ProjectReference>
     <ProjectReference Include="..\DynamicDependencyDataStore\DynamicDependency.DataStore.ProxyStub\DynamicDependency.DataStore.ProxyStub.vcxproj">
       <Project>{1a41bb90-cc34-4edd-9a27-50714cdbc169}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'">
+    <ProjectReference Include="WindowsAppRuntime_BaseDLL.vcxproj">
+      <Project>{64520864-9D91-4AC5-A22C-5EE4B5CB7847}</Project>
     </ProjectReference>
     <ProjectReference Include="..\MRTCore\mrt\Microsoft.Windows.ApplicationModel.Resources\src\Microsoft.Windows.ApplicationModel.Resources.vcxproj">
       <Project>{9b3b03bc-1bc0-43ea-b3ff-d5214f3cf5cf}</Project>
@@ -340,11 +373,21 @@
     <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.ImplementationLibrary.$(MicrosoftWindowsImplementationLibraryVersion)\build\native\Microsoft.Windows.ImplementationLibrary.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.ImplementationLibrary.$(MicrosoftWindowsImplementationLibraryVersion)\build\native\Microsoft.Windows.ImplementationLibrary.targets')" />
     <Import Project="$(NugetPackageDirectory)\Microsoft.FrameworkUdk\$(MicrosoftFrameworkUdkPackageVersion)\build\native\Microsoft.FrameworkUdk.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.FrameworkUdk\$(MicrosoftFrameworkUdkPackageVersion)\build\native\Microsoft.FrameworkUdk.targets')" />
     <Import Project="$(NugetPackageDirectory)\Microsoft.SourceLink.Common.$(MicrosoftSourceLinkCommonVersion)\build\Microsoft.SourceLink.Common.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.SourceLink.Common.$(MicrosoftSourceLinkCommonVersion)\build\Microsoft.SourceLink.Common.targets')" />
-    <Import Project="$(NugetPackageDirectory)\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage\$(MicrosoftProjectReunionInteractiveExperiencesTransportPackagePackageVersion)\build\native\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage\$(MicrosoftProjectReunionInteractiveExperiencesTransportPackagePackageVersion)\build\native\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.targets')" />
+    <Import Project="$(NugetPackageDirectory)\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage\$(MicrosoftProjectReunionInteractiveExperiencesTransportPackagePackageVersion)\build\native\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.targets" Condition="'$(WindowsAppSDKBaseRuntime)' != 'true' And Exists('$(NugetPackageDirectory)\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage\$(MicrosoftProjectReunionInteractiveExperiencesTransportPackagePackageVersion)\build\native\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.targets')" />
     <Import Project="$(NugetPackageDirectory)\Microsoft.Build.Tasks.Git.$(MicrosoftBuildTasksGitVersion)\build\Microsoft.Build.Tasks.Git.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Build.Tasks.Git.$(MicrosoftBuildTasksGitVersion)\build\Microsoft.Build.Tasks.Git.targets')" />
     <Import Project="$(NugetPackageDirectory)\Microsoft.SourceLink.GitHub.$(MicrosoftSourceLinkGitHubVersion)\build\Microsoft.SourceLink.GitHub.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.SourceLink.GitHub.$(MicrosoftSourceLinkGitHubVersion)\build\Microsoft.SourceLink.GitHub.targets')" />
     <Import Project="$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.MSIX.$(MicrosoftWindowsSDKBuildToolsMSIXVersion)\build\Microsoft.Windows.SDK.BuildTools.MSIX.targets" Condition="Exists('$(NugetPackageDirectory)\Microsoft.Windows.SDK.BuildTools.MSIX.$(MicrosoftWindowsSDKBuildToolsMSIXVersion)\build\Microsoft.Windows.SDK.BuildTools.MSIX.targets')" />
   </ImportGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(RepoRoot)\dev\DynamicDependency\API;$(RepoRoot)\dev\VersionInfo;$(RepoRoot)\dev\PushNotifications;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'">
+    <Link>
+      <ModuleDefinitionFile>WindowsAppRuntime.Foundation.def</ModuleDefinitionFile>
+    </Link>
+  </ItemDefinitionGroup>
   <!-- CppWinRT ships no ARM64EC cppwinrt_fast_forwarder.lib (verified through 3.0.260715.1), so the
        $(Platform)-derived path in Microsoft.Windows.CppWinRT.targets does not resolve and the link
        fails with LNK1181. ARM64EC uses the x64 ABI and link.exe accepts x64 inputs for
@@ -374,7 +417,7 @@
     <Error Condition="!Exists('$(NugetPackageDirectory)\Microsoft.FrameworkUdk\$(MicrosoftFrameworkUdkPackageVersion)\build\native\Microsoft.FrameworkUdk.targets')" Text="$([System.String]::Format('$(ErrorText)', '$(NugetPackageDirectory)\Microsoft.FrameworkUdk\$(MicrosoftFrameworkUdkPackageVersion)\build\native\Microsoft.FrameworkUdk.targets'))" />
     <Error Condition="!Exists('$(NugetPackageDirectory)\Microsoft.SourceLink.Common.$(MicrosoftSourceLinkCommonVersion)\build\Microsoft.SourceLink.Common.props')" Text="$([System.String]::Format('$(ErrorText)', '$(NugetPackageDirectory)\Microsoft.SourceLink.Common.$(MicrosoftSourceLinkCommonVersion)\build\Microsoft.SourceLink.Common.props'))" />
     <Error Condition="!Exists('$(NugetPackageDirectory)\Microsoft.SourceLink.Common.$(MicrosoftSourceLinkCommonVersion)\build\Microsoft.SourceLink.Common.targets')" Text="$([System.String]::Format('$(ErrorText)', '$(NugetPackageDirectory)\Microsoft.SourceLink.Common.$(MicrosoftSourceLinkCommonVersion)\build\Microsoft.SourceLink.Common.targets'))" />
-    <Error Condition="!Exists('$(NugetPackageDirectory)\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage\$(MicrosoftProjectReunionInteractiveExperiencesTransportPackagePackageVersion)\build\native\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.targets')" Text="$([System.String]::Format('$(ErrorText)', '$(NugetPackageDirectory)\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage\$(MicrosoftProjectReunionInteractiveExperiencesTransportPackagePackageVersion)\build\native\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.targets'))" />
+    <Error Condition="'$(WindowsAppSDKBaseRuntime)' != 'true' And !Exists('$(NugetPackageDirectory)\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage\$(MicrosoftProjectReunionInteractiveExperiencesTransportPackagePackageVersion)\build\native\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.targets')" Text="$([System.String]::Format('$(ErrorText)', '$(NugetPackageDirectory)\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage\$(MicrosoftProjectReunionInteractiveExperiencesTransportPackagePackageVersion)\build\native\Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage.targets'))" />
     <Error Condition="!Exists('$(NugetPackageDirectory)\Microsoft.Build.Tasks.Git.$(MicrosoftBuildTasksGitVersion)\build\Microsoft.Build.Tasks.Git.props')" Text="$([System.String]::Format('$(ErrorText)', '$(NugetPackageDirectory)\Microsoft.Build.Tasks.Git.$(MicrosoftBuildTasksGitVersion)\build\Microsoft.Build.Tasks.Git.props'))" />
     <Error Condition="!Exists('$(NugetPackageDirectory)\Microsoft.Build.Tasks.Git.$(MicrosoftBuildTasksGitVersion)\build\Microsoft.Build.Tasks.Git.targets')" Text="$([System.String]::Format('$(ErrorText)', '$(NugetPackageDirectory)\Microsoft.Build.Tasks.Git.$(MicrosoftBuildTasksGitVersion)\build\Microsoft.Build.Tasks.Git.targets'))" />
     <Error Condition="!Exists('$(NugetPackageDirectory)\Microsoft.SourceLink.GitHub.$(MicrosoftSourceLinkGitHubVersion)\build\Microsoft.SourceLink.GitHub.props')" Text="$([System.String]::Format('$(ErrorText)', '$(NugetPackageDirectory)\Microsoft.SourceLink.GitHub.$(MicrosoftSourceLinkGitHubVersion)\build\Microsoft.SourceLink.GitHub.props'))" />
@@ -386,5 +429,14 @@
   <Target Name="CopyFiles" AfterTargets="AfterBuild">
     <Copy SkipUnchangedFiles="true" SourceFiles="@(PublicHeaders)" DestinationFolder="$(OutDir)" />
     <Copy SkipUnchangedFiles="true" SourceFiles="..\WindowsAppRuntime_Insights\WindowsAppRuntimeInsights.h" DestinationFolder="$(OutDir)" />
+  </Target>
+  <!-- Preserve existing in-repo test paths; package staging selects each owner's outputs explicitly. -->
+  <Target Name="CopyBaseCompatibilityBuildOutputs" AfterTargets="Build" Condition="'$(WindowsAppSDKBaseRuntime)' != 'true'">
+    <ItemGroup>
+      <_BaseCompatibilityOutput Include="$(OutDir)..\WindowsAppRuntime_BaseDLL\Microsoft.WindowsAppRuntime.dll;$(OutDir)..\WindowsAppRuntime_BaseDLL\Microsoft.WindowsAppRuntime.lib;$(OutDir)..\WindowsAppRuntime_BaseDLL\Microsoft.WindowsAppRuntime.pdb" />
+      <_BaseCompatibilityOutput Include="$(OutDir)..\WindowsAppRuntime_BaseDLL\StrippedWinMD\*.winmd" />
+      <_BaseCompatibilityOutput Include="$(OutDir)..\WindowsAppRuntime_BaseDLL\MsixDynamicDependency.h;$(OutDir)..\WindowsAppRuntime_BaseDLL\wil_msixdynamicdependency.h" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_BaseCompatibilityOutput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

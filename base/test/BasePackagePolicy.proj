@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Validate">
+  <PropertyGroup>
+    <OutputType Condition="'$(ConsumerLanguage)' != 'Native'">Exe</OutputType>
+    <ConfigurationType Condition="'$(ConsumerLanguage)' == 'Native'">Application</ConfigurationType>
+    <Platform>x64</Platform>
+    <TargetPlatformVersion>10.0.26100.0</TargetPlatformVersion>
+    <TargetPlatformMinVersion Condition="'$(TargetPlatformMinVersion)' == ''">10.0.26100.0</TargetPlatformMinVersion>
+    <WindowsTargetPlatformMinVersion>$(TargetPlatformMinVersion)</WindowsTargetPlatformMinVersion>
+    <WindowsPackageType Condition="'$(WindowsPackageType)' == ''">None</WindowsPackageType>
+    <IntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\BuildOutput\BasePolicy\</IntermediateOutputPath>
+    <MicrosoftWindowsAppSDKPackageDir Condition="'$(WindowsAppSDKSelfContained)' == 'false'">$(MSBuildThisFileDirectory)</MicrosoftWindowsAppSDKPackageDir>
+  </PropertyGroup>
+  <Import Project="$(BasePackageDirectory)\build\Microsoft.WindowsAppSDK.Base.targets" Condition="'$(ConsumerLanguage)' != 'Native'" />
+  <Import Project="$(BasePackageDirectory)\build\native\Microsoft.WindowsAppSDK.Base.targets" Condition="'$(ConsumerLanguage)' == 'Native'" />
+  <Target Name="PrepareForBuild" />
+  <Target Name="Validate" DependsOnTargets="PrepareForBuild">
+    <Error Condition="'$(ExpectedBootstrap)' != '$(WindowsAppSdkBootstrapInitialize)'" Text="Unexpected bootstrap default: $(WindowsAppSdkBootstrapInitialize)" />
+    <Error Condition="'$(ExpectedDeployment)' != '$(WindowsAppSdkDeploymentManagerInitialize)'" Text="Unexpected deployment default: $(WindowsAppSdkDeploymentManagerInitialize)" />
+    <Error Condition="'$(ExpectedRegFree)' != '$(WindowsAppSdkUndockedRegFreeWinRTInitialize)'" Text="Unexpected reg-free default: $(WindowsAppSdkUndockedRegFreeWinRTInitialize)" />
+  </Target>
+</Project>

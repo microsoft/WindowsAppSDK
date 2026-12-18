@@ -34,6 +34,8 @@
   <!-- Pipeline version metadata -->
   <PropertyGroup Label="Version Metadata">
     <MicrosoftWindowsAppSDKVersionPackageVersion>1.8.0</MicrosoftWindowsAppSDKVersionPackageVersion>
+    <!-- Base must build against a published support ABI, not require a feature build of its own version. -->
+    <MicrosoftWindowsAppSDKBaseFrameworkUdkPackageVersion>2.6.0-dev.experimental6</MicrosoftWindowsAppSDKBaseFrameworkUdkPackageVersion>
   </PropertyGroup>
 
   <!-- CsWinRT target framework dependencies (not NuGet packages; toolchain values) -->

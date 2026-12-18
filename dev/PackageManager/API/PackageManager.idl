@@ -3,7 +3,6 @@
 
 #include <TerminalVelocityFeatures-PackageManager.h>
 
-import "M.AM.DynamicDependency.idl";
 
 namespace Microsoft.Windows.Management.Deployment
 {

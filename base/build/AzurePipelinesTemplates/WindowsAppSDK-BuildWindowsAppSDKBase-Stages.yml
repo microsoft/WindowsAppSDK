@@ -1,0 +1,214 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+parameters:
+  - name: BuildType
+    type: string
+    default: experimental
+  - name: IsOfficial
+    type: boolean
+    default: false
+  - name: PushPackageToInternalFeed
+    type: boolean
+    default: false
+  - name: SignOutput
+    type: boolean
+    default: false
+  - name: runStaticAnalysis
+    type: boolean
+    default: true
+  - name: IsMonobuild
+    type: boolean
+    default: false
+  - name: dependsOn
+    type: object
+    default: []
+  - name: condition
+    type: string
+    default: succeeded()
+
+stages:
+  - stage: BasePackage
+    displayName: Build and package Base
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: ${{ parameters.condition }}
+    jobs:
+      - job: Build
+        pool:
+          type: windows
+        variables:
+          - template: ../../../build/WindowsAppSDK-CommonVariables.yml
+            parameters:
+              BuildType: ${{ parameters.BuildType }}
+          - name: REPOROOT
+            value: '$(Pipeline.Workspace)\s\WindowsAppSDK'
+          - name: ob_outputDirectory
+            value: '$(REPOROOT)\out'
+          - name: ob_artifactBaseName
+            value: Component-Base-Final
+          - name: ob_sdl_prefast_enabled
+            value: ${{ parameters.runStaticAnalysis }}
+          - name: ob_sdl_apiscan_enabled
+            value: ${{ parameters.runStaticAnalysis }}
+          - name: ob_sdl_apiscan_softwareName
+            value: WindowsAppSDK
+          - name: ob_sdl_apiscan_softwareFolder
+            value: '$(REPOROOT)\BuildOutput\Release\x64'
+          - name: ob_sdl_msbuildOverride
+            value: true
+          - name: ob_sdl_binskim_analyzeTargetGlob
+            value: '+:file|$(REPOROOT)/BuildOutput/Release/**/*.dll;+:file|$(REPOROOT)/BuildOutput/Release/**/*.exe'
+          - ${{ if parameters.IsMonobuild }}:
+              - template: /Build/WindowsAppSDK/AzurePipelinesTemplates/WindowsAppSDK-Global-LKGVersions.yml@self
+          - ${{ else }}:
+              - template: /Build/WindowsAppSDK/AzurePipelinesTemplates/WindowsAppSDK-Global-LKGVersions.yml@WinAppSDK
+          - name: localCompilerOverridePackageName
+            value: $[coalesce(variables.compilerOverridePackageName, variables.global_CompilerOverridePackageName)]
+          - name: localCompilerOverridePackageVersion
+            value: $[coalesce(variables.compilerOverridePackageVersion, variables.global_CompilerOverridePackageVersion)]
+        steps:
+          - ${{ if parameters.IsMonobuild }}:
+              - checkout: self
+                path: s/WinAppSDK
+                fetchDepth: 1
+                fetchTags: false
+              - checkout: WindowsAppSDKFoundation
+                path: s/WindowsAppSDK
+                fetchDepth: 1
+                fetchTags: false
+          - ${{ else }}:
+              - checkout: self
+                path: s/WindowsAppSDK
+                fetchDepth: 1
+                fetchTags: false
+              - checkout: WinAppSDK
+                path: s/WinAppSDK
+                fetchDepth: 1
+                fetchTags: false
+          - task: NuGetAuthenticate@1
+          - task: NuGetToolInstaller@1
+            inputs:
+              versionSpec: 6.x
+          - task: UseDotNet@2
+            inputs:
+              packageType: sdk
+              version: 8.0.x
+          - template: ../../../build/AzurePipelinesTemplates/WindowsAppSDK-DetermineVersion-Wrapper.yml
+            parameters:
+              IsMonobuild: ${{ parameters.IsMonobuild }}
+              InnerParams:
+                IsOfficial: ${{ parameters.IsOfficial }}
+                BuildType: ${{ parameters.BuildType }}
+                WorkingDirectory: '$(REPOROOT)'
+          - task: PowerShell@2
+            displayName: Prepare test certificate for native build prerequisites
+            inputs:
+              filePath: '$(REPOROOT)\tools\DevCheck\DevCheck.ps1'
+              arguments: -NoInteractive -Offline -CheckTestPfx
+              workingDirectory: '$(REPOROOT)'
+          - ${{ each platform in split('x64;x86;arm64;arm64ec', ';') }}:
+              - powershell: |
+                  Set-StrictMode -Version 2.0
+                  $ErrorActionPreference = 'Stop'
+                  Write-Host "##vso[task.setvariable variable=buildPlatform]${{ platform }}"
+                displayName: 'Select ${{ platform }}'
+              - template: ../../../build/AzurePipelinesTemplates/WindowsAppSDK-SetupLkgCompiler-Steps.yml
+                parameters:
+                  IsMonobuild: ${{ parameters.IsMonobuild }}
+                  solutionDirectory: '$(REPOROOT)'
+              - task: PowerShell@2
+                displayName: 'Build Base (${{ platform }})'
+                inputs:
+                  targetType: inline
+                  workingDirectory: '$(REPOROOT)'
+                  script: |
+                    Set-StrictMode -Version 2.0
+                    $ErrorActionPreference = 'Stop'
+                    $version = '$(WindowsAppSDKNugetPackageVersion)'
+                    $tag = if ($version.Contains('-')) { $version.Substring($version.IndexOf('-') + 1) } else { '' }
+                    & .\base\build\BuildBase.ps1 -Step BuildBase -PackageVersion $version `
+                      -VersionTag $tag -BinaryVersion '$(WindowsAppSDKBinaryVersion)' `
+                      -Channel '${{ parameters.BuildType }}' -Configuration Release -Platform '${{ platform }}' `
+                      -AdditionalMSBuildArguments '/p:RunCodeAnalysis=${{ parameters.runStaticAnalysis }}'
+          - task: PowerShell@2
+            displayName: Stage Base component
+            inputs:
+              filePath: '$(REPOROOT)\base\build\BuildBase.ps1'
+              arguments: >
+                -Step StageBaseFiles -PackageVersion "$(WindowsAppSDKNugetPackageVersion)"
+                -Configuration Release -Platform "x64,x86,arm64,arm64ec"
+                -LicenseFile "$(Pipeline.Workspace)\s\WinAppSDK\Build\WindowsAppSDK\NuGetLicense\${{ iif(eq(parameters.BuildType, 'stable'), 'release', 'preview') }}\license.txt"
+              workingDirectory: '$(REPOROOT)'
+          - task: CopyFiles@2
+            displayName: Stage Base symbols separately from the component package
+            inputs:
+              SourceFolder: '$(REPOROOT)\BuildOutput\Release'
+              Contents: '**\*.pdb'
+              TargetFolder: '$(Build.ArtifactStagingDirectory)\symbols\Base'
+          - template: ../../../build/AzurePipelinesTemplates/WindowsAppSDK-PublishSymbol-Wrapper.yml
+            parameters:
+              IsMonobuild: ${{ parameters.IsMonobuild }}
+              InnerParams:
+                SearchPattern: '$(Build.ArtifactStagingDirectory)\symbols\Base\**\*.pdb'
+                IsOfficial: ${{ parameters.IsOfficial }}
+          - ${{ if parameters.SignOutput }}:
+              - template: ../../../build/AzurePipelinesTemplates/WindowsAppSDK-EsrpCodeSigning-Wrapper.yml
+                parameters:
+                  IsMonobuild: ${{ parameters.IsMonobuild }}
+                  IsOfficial: ${{ parameters.IsOfficial }}
+                  InnerParams:
+                    FolderPath: '$(REPOROOT)\BuildOutput\BaseNuget'
+                    Pattern: |
+                      **/Microsoft.WindowsAppRuntime*.dll
+                      **/Microsoft.Windows.ApplicationModel.*.Projection.dll
+                      **/tools/framework/**/*.dll
+                      **/tools/framework/**/*.exe
+                    KeyCode: CP-230012
+          - task: PowerShell@2
+            displayName: Pack Base component
+            inputs:
+              filePath: '$(REPOROOT)\base\build\BuildBase.ps1'
+              arguments: -Step PackBaseNuget -PackageVersion "$(WindowsAppSDKNugetPackageVersion)"
+              workingDirectory: '$(REPOROOT)'
+          - task: PowerShell@2
+            displayName: Test Base deployment policy and standalone consumer
+            inputs:
+              filePath: '$(REPOROOT)\base\test\RunBasePackageTests.ps1'
+              arguments: -PackageVersion "$(WindowsAppSDKNugetPackageVersion)"
+              workingDirectory: '$(REPOROOT)'
+          - task: PowerShell@2
+            displayName: Test native CMake Base-only consumer
+            inputs:
+              filePath: '$(REPOROOT)\base\test\RunNativeBasePackageTests.ps1'
+              arguments: -PackageVersion "$(WindowsAppSDKNugetPackageVersion)"
+              workingDirectory: '$(REPOROOT)'
+          - ${{ if parameters.SignOutput }}:
+              - template: ../../../build/AzurePipelinesTemplates/WindowsAppSDK-EsrpCodeSigning-Wrapper.yml
+                parameters:
+                  IsMonobuild: ${{ parameters.IsMonobuild }}
+                  IsOfficial: ${{ parameters.IsOfficial }}
+                  InnerParams:
+                    FolderPath: '$(REPOROOT)\BuildOutput'
+                    Pattern: Microsoft.WindowsAppSDK.Base*.nupkg
+                    KeyCode: CP-401405
+          - task: PowerShell@2
+            displayName: Publish component artifact layout and version contract
+            inputs:
+              targetType: inline
+              script: |
+                Set-StrictMode -Version 2.0
+                $ErrorActionPreference = 'Stop'
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $output = '$(ob_outputDirectory)'
+                $null = New-Item -ItemType Directory -Path "$output\NugetPackages" -Force
+                $package = '$(REPOROOT)\BuildOutput\Microsoft.WindowsAppSDK.Base.$(WindowsAppSDKNugetPackageVersion).nupkg'
+                Copy-Item -LiteralPath $package -Destination "$output\NugetPackages"
+                [System.IO.Compression.ZipFile]::ExtractToDirectory($package, "$output\BuildOutput\Microsoft.WindowsAppSDK.Base")
+                Copy-Item -LiteralPath '$(WindowsAppSDKVersionContractPath)' -Destination $output
+          - ${{ if parameters.PushPackageToInternalFeed }}:
+              - task: NuGetCommand@2
+                displayName: Publish Base component to the feed
+                inputs:
+                  command: push
+                  packagesToPush: '$(ob_outputDirectory)\NugetPackages\*.nupkg'
+                  nuGetFeedType: internal
+                  publishVstsFeed: ProjectReunion/Project.Reunion.nuget.internal
