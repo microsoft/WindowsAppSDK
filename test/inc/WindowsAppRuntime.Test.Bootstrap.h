@@ -100,7 +100,13 @@ namespace Test::Bootstrap
         }
     }
 
-    inline void SetupBootstrapWithVersion(const UINT32 version_MajorMinor, const PACKAGE_VERSION minVersion, bool shouldTestInit = true)
+    inline void SetupBootstrapWithVersion(
+        const UINT32 version_MajorMinor,
+        const PACKAGE_VERSION minVersion,
+        PCWSTR ddlmPackageNamePrefix,
+        PCWSTR ddlmPackagePublisherId,
+        PCWSTR frameworkPackageNamePrefix,
+        PCWSTR mainPackageNamePrefix)
     {
         // Bootstrapper's only needed for non-packaged processes to use Dynamic Dependencies
         if (!NeedDynamicDependencies())
@@ -121,13 +127,14 @@ namespace Test::Bootstrap
             VERIFY_IS_NOT_NULL(bootstrapDll.get(), WEX::Common::String().Format(L"Error in LoadLibrary: %d (0x%X) loading %s", lastError, lastError, bootstrapDllAbsoluteFilename.c_str()));
         }
 
-        if (shouldTestInit)
+        if (ddlmPackageNamePrefix)
         {
             // Initialize the bootstrapper (for testing purposes)
-            VERIFY_SUCCEEDED(MddBootstrapTestInitialize(TP::DynamicDependencyLifetimeManager::c_PackageNamePrefix,
-                TP::DynamicDependencyLifetimeManager::c_PackagePublisherId,
-                TP::WindowsAppRuntimeFramework::c_PackageNamePrefix,
-                TP::WindowsAppRuntimeMain::c_PackageNamePrefix));
+            VERIFY_SUCCEEDED(MddBootstrapTestInitialize(
+                ddlmPackageNamePrefix,
+                ddlmPackagePublisherId,
+                frameworkPackageNamePrefix,
+                mainPackageNamePrefix));
         }
 
         constexpr HRESULT c_applicationNotRegistered{ static_cast<HRESULT>(0x80270254L) };
@@ -150,6 +157,24 @@ namespace Test::Bootstrap
         }
         VERIFY_SUCCEEDED(bootstrapHr);
         s_bootstrapDll = std::move(bootstrapDll);
+    }
+
+    inline void SetupBootstrapWithVersion(const UINT32 version_MajorMinor, const PACKAGE_VERSION minVersion, bool shouldTestInit = true)
+    {
+        if (shouldTestInit)
+        {
+            SetupBootstrapWithVersion(
+                version_MajorMinor,
+                minVersion,
+                TP::DynamicDependencyLifetimeManager::c_PackageNamePrefix,
+                TP::DynamicDependencyLifetimeManager::c_PackagePublisherId,
+                TP::WindowsAppRuntimeFramework::c_PackageNamePrefix,
+                TP::WindowsAppRuntimeMain::c_PackageNamePrefix);
+        }
+        else
+        {
+            SetupBootstrapWithVersion(version_MajorMinor, minVersion, nullptr, nullptr, nullptr, nullptr);
+        }
     }
 
     inline void SetupBootstrap()
