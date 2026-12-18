@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.WindowsAppSDK.Base" Version="$(BasePackageVersion)" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.Foundation" Version="$(BasePackageVersion)" />
   </ItemGroup>
 </Project>

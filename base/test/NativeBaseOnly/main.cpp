@@ -2,12 +2,13 @@
 // Licensed under the MIT License.
 #include <windows.h>
 #include <iostream>
+#include <string_view>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Microsoft.Windows.ApplicationModel.DynamicDependency.h>
 #include <winrt/Microsoft.Windows.ApplicationModel.WindowsAppRuntime.h>
 
-int main()
+int main(int argc, char** argv)
 {
     try
     {
@@ -18,6 +19,18 @@ int main()
             return 1;
         }
         winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::RuntimeCompatibilityOptions compatibility;
+        if (argc > 1 && std::string_view{ argv[1] } == "--compatibility-initialized")
+        {
+            try
+            {
+                compatibility.Apply();
+                return 4;
+            }
+            catch (winrt::hresult_illegal_state_change const&)
+            {
+            }
+            compatibility.PatchLevel1({ 2, 7, 3 });
+        }
         compatibility.Apply();
         if (winrt::Microsoft::Windows::ApplicationModel::WindowsAppRuntime::ReleaseInfo::Major() == 0 ||
             GetModuleHandleW(L"Microsoft.WindowsAppRuntime.Foundation.dll") ||

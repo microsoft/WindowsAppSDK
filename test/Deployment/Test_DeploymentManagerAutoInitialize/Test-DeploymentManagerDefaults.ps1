@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 
 if (-not $NuSpecsPath)
 {
-    $NuSpecsPath = Join-Path $PSScriptRoot "..\..\..\build\NuSpecs"
+    $NuSpecsPath = Join-Path $PSScriptRoot "..\..\..\base\build\NuSpecs"
 }
 $NuSpecsPath = (Resolve-Path -LiteralPath $NuSpecsPath).Path
 $temporaryDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ("Deployment Manager Defaults-" + [guid]::NewGuid())

@@ -24,6 +24,9 @@ foreach ($case in @(
     if (!$header.Contains("UInt64 = ${number}ULL;") -or !$managed.Contains("UInt64 = ${number}UL;")) {
         throw 'Native and managed packed runtime versions must agree.'
     }
+    if (!$header.Contains("#define WINDOWSAPPSDK_RELEASE_VERSION_TAG_W L`"$($case.Tag)`"")) {
+        throw 'The generated version header must provide the version-tag macro consumed by native bootstrap initialization.'
+    }
 }
 foreach ($invalid in @(
         @{ ReleaseVersion = [version]'65536.0.0'; RuntimeVersion = [version]'2.0.0.0' },

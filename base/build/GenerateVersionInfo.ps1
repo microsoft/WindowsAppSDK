@@ -67,6 +67,7 @@ function Write-VersionScope {
             continue
         }
         $macro = 'WINDOWSAPPSDK_' + (($path -join '_').ToUpperInvariant() -replace '_PACKAGES_', '_PACKAGE_')
+        $macro = $macro -replace '_RELEASE_VERSIONTAG$', '_RELEASE_VERSION_TAG'
         $nativeType = 'uint16_t'
         $managedType = 'ushort'
         $literal = [string]$value

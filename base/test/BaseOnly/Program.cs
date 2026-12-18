@@ -18,6 +18,18 @@ internal static class Program
         }
         var compatibility = new RuntimeCompatibilityOptions();
         _ = compatibility.DisabledChanges.Count;
+        if (args.Contains("--compatibility-initialized", StringComparer.Ordinal))
+        {
+            try
+            {
+                compatibility.Apply();
+                throw new InvalidOperationException("Compatibility auto-initialization did not run before Main.");
+            }
+            catch (Exception exception) when (exception.HResult == unchecked((int)0x8000000D))
+            {
+            }
+            compatibility.PatchLevel1 = new WindowsAppRuntimeVersion(2, 7, 3);
+        }
         compatibility.Apply();
         if (ReleaseInfo.Major == 0 || string.IsNullOrEmpty(RuntimeInfo.AsString))
         {
