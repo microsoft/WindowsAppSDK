@@ -330,7 +330,9 @@ void SetContextForUnpackaged()
 
 ApplicationData GetForUnpackaged(const std::wstring& publisher, const std::wstring& product)
 {
-    return make<ApplicationData>(publisher, product);
+    // Create an instance of the runtimeclass handling unpackaged ApplicationData
+    // NOTE: The constructor rejects invalid values e.g. empty strings, invalid characters, length, etc
+    return make<UnpackagedApplicationData>(publisher, product);
 }
 
 ApplicationData GetForUnpackaged()
