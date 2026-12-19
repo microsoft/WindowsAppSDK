@@ -253,6 +253,7 @@ namespace
         66259545, // CollectionViewSource_Shaping
         66297133, // Xaml_ProfilerTracingAndResourceSnapshots
         66298171, // Xaml_ElementIdentityEtwEvents
+        66362046, // VideoScaler_V2Apis
     };
     constexpr CatalogGroup s_catalogGroupsProd[] = {
         MakeGroup(s_changes_2_1_0, WinAppSDKReleaseVersion::WinAppSDK_2_1_0),
