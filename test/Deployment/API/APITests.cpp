@@ -33,7 +33,7 @@ namespace Test::Deployment
         {
             ClassUninit();
             TP::AddPackage_DeploymentWindowsAppRuntimeFramework();
-            TP::AddPackage_WindowsAppRuntimeFramework();
+            TP::AddPackage_DeploymentWindowsAppRuntimeRealNameFramework();
             return true;
         }
 
@@ -44,7 +44,7 @@ namespace Test::Deployment
             TP::RemovePackage_DeploymentWindowsAppRuntimeSingletonLowerVersion();
             TP::RemovePackage_DeploymentWindowsAppRuntimeMain();
             TP::RemovePackage_DeploymentWindowsAppRuntimeFramework();
-            TP::RemovePackage_WindowsAppRuntimeFramework();
+            TP::RemovePackage_DeploymentWindowsAppRuntimeRealNameFramework();
             return true;
         }
 

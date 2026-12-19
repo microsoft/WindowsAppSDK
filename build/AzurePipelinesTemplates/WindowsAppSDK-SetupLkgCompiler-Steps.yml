@@ -1,0 +1,52 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+parameters:
+- name: IsMonobuild
+  type: boolean
+  default: false
+- name: condition
+  type: string
+  default: succeeded()
+- name: solutionDirectory
+  type: string
+  default: $(Build.SourcesDirectory)
+
+steps:
+- task: PowerShell@2
+  displayName: 'Select LKG CRT package architecture'
+  condition: ${{ parameters.condition }}
+  inputs:
+    targetType: inline
+    script: |
+      Set-StrictMode -Version 2.0
+      $ErrorActionPreference = 'Stop'
+      $platform = $env:BUILDPLATFORM
+      if ($platform -eq 'arm64ec') { $platform = 'arm64' }
+      if ($platform -eq 'Win32') { $platform = 'x86' }
+      if ($platform -eq 'amd64') { $platform = 'x64' }
+      if ($platform -notin @('x86', 'x64', 'arm64')) { throw "Unsupported CRT platform: $platform" }
+      Write-Host "##vso[task.setvariable variable=WasdkLkgUcrtPlatform]$platform"
+
+- task: WinUndockNativeCompiler@1
+  displayName: 'Setup native compiler and matching CRT'
+  condition: ${{ parameters.condition }}
+  inputs:
+    microsoftDropReadPat: $(System.AccessToken)
+    compilerPackageName: $(localCompilerOverridePackageName)
+    compilerPackageVersion: $(localCompilerOverridePackageVersion)
+    slnDirectory: ${{ parameters.solutionDirectory }}
+    includeUCRT: true
+    platform: $(WasdkLkgUcrtPlatform)
+    ucrtFeedPat: $(System.AccessToken)
+
+- ${{ if parameters.IsMonobuild }}:
+  - template: /Build/WindowsAppSDK/AzurePipelinesTemplates/WindowsAppSDK-EnableLkgUcrt-Steps.yml@self
+    parameters:
+      IsMonobuild: true
+      condition: ${{ parameters.condition }}
+      solutionDirectory: ${{ parameters.solutionDirectory }}
+- ${{ else }}:
+  - template: /Build/WindowsAppSDK/AzurePipelinesTemplates/WindowsAppSDK-EnableLkgUcrt-Steps.yml@WinAppSDK
+    parameters:
+      condition: ${{ parameters.condition }}
+      solutionDirectory: ${{ parameters.solutionDirectory }}

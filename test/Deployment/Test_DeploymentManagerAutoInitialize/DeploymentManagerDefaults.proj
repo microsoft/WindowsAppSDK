@@ -1,0 +1,48 @@
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<Project DefaultTargets="Test" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <NuSpecsPath Condition="'$(NuSpecsPath)'==''">$(MSBuildThisFileDirectory)..\..\..\build\NuSpecs</NuSpecsPath>
+    <WindowsPackageType Condition="'$(WindowsPackageType)'==''">MSIX</WindowsPackageType>
+    <OutputType Condition="'$(OutputType)'==''">WinExe</OutputType>
+    <DefineConstants>EXISTING_MANAGED_CONSTANT</DefineConstants>
+    <Platform Condition="'$(Platform)'==''">x64</Platform>
+    <WindowsAppSdkDeploymentManagerInitialize Condition="'$(ProjectInitialize)'!=''">$(ProjectInitialize)</WindowsAppSdkDeploymentManagerInitialize>
+  </PropertyGroup>
+  <ItemGroup>
+    <AppxManifest Include="$(TestManifest)" Condition="'$(TestManifest)'!=''" />
+    <AppxManifest Include="$(SecondManifest)" Condition="'$(SecondManifest)'!=''" />
+    <ClCompile Include="Existing.cpp">
+      <PreprocessorDefinitions>EXISTING_NATIVE_CONSTANT</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(NuSpecsPath)\Microsoft.WindowsAppSDK.DeploymentManagerCommon.targets" />
+  <Import Project="$(NuSpecsPath)\Microsoft.WindowsAppSDK.AutoInitializer.CS.targets" Condition="'$(TestLanguage)'=='Managed'" />
+  <Import Project="$(NuSpecsPath)\WindowsAppSDK-Nuget-Native.DeploymentManager.targets" Condition="'$(TestLanguage)'=='Native' and '$(WindowsAppSdkDeploymentManagerInitialize)'=='true'" />
+  <Import Project="$(NuSpecsPath)\WindowsAppSDK-Nuget-Native.AutoInitializer.targets" Condition="'$(TestLanguage)'=='Native'" />
+  <PropertyGroup>
+    <_NativeDeploymentTarget Condition="'$(TestLanguage)'=='Native' and '$(WindowsAppSdkDeploymentManagerInitialize)'=='true'">GenerateDeploymentManagerCpp;</_NativeDeploymentTarget>
+  </PropertyGroup>
+  <Target Name="PrepareForBuild" />
+  <Target Name="Test" DependsOnTargets="PrepareForBuild;$(_NativeDeploymentTarget)WindowsAppRuntimeAutoInitializer">
+    <Error Condition="'$(WindowsAppSdkDeploymentManagerInitialize)'!='$(ExpectedInitialize)'"
+        Text="Expected initialization='$(ExpectedInitialize)', got '$(WindowsAppSdkDeploymentManagerInitialize)'." />
+    <Error Condition="'$(TestLanguage)'=='Managed' and !$([System.String]::Copy('$(DefineConstants)').Contains('EXISTING_MANAGED_CONSTANT'))"
+        Text="Existing managed constants were lost." />
+    <Error Condition="'$(TestLanguage)'=='Managed' and $([System.String]::Copy('$(DefineConstants)').Contains('MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_DEPLOYMENTMANAGER')) != $(ExpectedMacro)"
+        Text="Managed deployment initializer does not match the resolved setting." />
+    <ItemGroup Condition="'$(TestLanguage)'=='Native'">
+      <_Initializer Include="@(ClCompile)" Condition="'%(ClCompile.Filename)'=='WindowsAppRuntimeAutoInitializer'" />
+      <_DeploymentHelper Include="@(ClCompile)" Condition="'%(ClCompile.Filename)'=='DeploymentManagerAutoInitializer'" />
+    </ItemGroup>
+    <Error Condition="'$(TestLanguage)'=='Native' and $([System.String]::Copy('%(_Initializer.PreprocessorDefinitions)').Contains('MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_DEPLOYMENTMANAGER')) != $(ExpectedMacro)"
+        Text="Native deployment initializer does not match the resolved setting." />
+    <Error Condition="'$(TestLanguage)'=='Native' and '$(ExpectedMacro)'=='false' and '@(_DeploymentHelper)'!=''"
+        Text="Disabled native deployment helper was added to compilation." />
+    <Error Condition="'$(TestLanguage)'=='Native' and '$(ExpectedMacro)'=='true' and '@(_DeploymentHelper->Count())'!='1'"
+        Text="Enabled native deployment helper was not added exactly once." />
+    <Error Condition="'$(TestLanguage)'=='Native' and '$(WindowsAppSDK_Arm64EcCompilerWorkaround)'=='true' and '@(_Initializer->Count())'!='2'"
+        Text="The ARM64EC initializer workaround was lost." />
+    <Error Condition="'$(TestLanguage)'=='Native' and !$([System.String]::Copy('%(ClCompile.PreprocessorDefinitions)').Contains('EXISTING_NATIVE_CONSTANT')) and '%(ClCompile.Identity)'=='Existing.cpp'"
+        Text="Existing native constants were lost." />
+  </Target>
+</Project>

@@ -1,10 +1,78 @@
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
     <!-- Targets file common to both managed and native projects -->
 
     <PropertyGroup Condition="'$(WindowsAppSdkDeploymentManagerInitialize)'=='' and '$(WindowsAppSDKSelfContained)'!='true' and '$(WindowsPackageType)'=='MSIX' and ('$(OutputType)'=='Exe' or '$(OutputType)'=='Winexe')">
         <!--Allows GenerateDeploymentManagerCS/GenerateDeploymentManagerCpp to run-->
+        <_WindowsAppSdkDeploymentManagerInitializeDefaulted>true</_WindowsAppSdkDeploymentManagerInitializeDefaulted>
         <WindowsAppSdkDeploymentManagerInitialize>true</WindowsAppSdkDeploymentManagerInitialize>
     </PropertyGroup>
+
+    <!-- Resolve at execution time: packaging targets can supply the manifest after NuGet imports. -->
+    <Target Name="_WindowsAppSDKGetDeploymentManagerManifest">
+        <ItemGroup>
+            <_WindowsAppSDKDeploymentManifest Include="$(WindowsAppSdkDeploymentManagerAppxManifest)"
+                Condition="'$(WindowsAppSdkDeploymentManagerAppxManifest)'!='' and Exists('$(WindowsAppSdkDeploymentManagerAppxManifest)')" />
+            <_WindowsAppSDKDeploymentManifest Include="@(AppxManifest)"
+                Condition="'$(WindowsAppSdkDeploymentManagerAppxManifest)'=='' and Exists('%(AppxManifest.FullPath)')" />
+        </ItemGroup>
+        <ItemGroup Condition="'@(_WindowsAppSDKDeploymentManifest)'=='' and '$(WindowsAppSdkDeploymentManagerAppxManifest)'==''">
+            <_WindowsAppSDKDeploymentManifest Include="$(MSBuildProjectDirectory)\Package.appxmanifest"
+                Condition="Exists('$(MSBuildProjectDirectory)\Package.appxmanifest')" />
+        </ItemGroup>
+    </Target>
+
+    <!-- A two-project package's trust override and capabilities belong to the packaging project. -->
+    <Target Name="_WindowsAppSDKPassDeploymentManagerManifest"
+        BeforeTargets="AssignProjectConfiguration"
+        DependsOnTargets="_WindowsAppSDKGetDeploymentManagerManifest"
+        Condition="'$(MSBuildProjectExtension)'=='.wapproj'">
+        <PropertyGroup>
+            <_WindowsAppSDKDeploymentManifestPath>@(_WindowsAppSDKDeploymentManifest->'%(FullPath)')</_WindowsAppSDKDeploymentManifestPath>
+        </PropertyGroup>
+        <ItemGroup Condition="'@(_WindowsAppSDKDeploymentManifest->Count())'=='1'">
+            <ProjectReference>
+                <_WindowsAppSDKDeploymentTrustLevel>%(ProjectReference.TrustLevel)</_WindowsAppSDKDeploymentTrustLevel>
+                <_WindowsAppSDKDeploymentTrustLevel Condition="'%(ProjectReference.TrustLevel)'==''">Full</_WindowsAppSDKDeploymentTrustLevel>
+            </ProjectReference>
+        </ItemGroup>
+        <ItemGroup Condition="'@(_WindowsAppSDKDeploymentManifest->Count())'=='1'">
+            <ProjectReference>
+                <AdditionalProperties>%(ProjectReference.AdditionalProperties);WindowsAppSdkDeploymentManagerAppxManifest=$([MSBuild]::Escape('$(_WindowsAppSDKDeploymentManifestPath)'));WindowsAppSdkDeploymentManagerTrustLevel=%(ProjectReference._WindowsAppSDKDeploymentTrustLevel)</AdditionalProperties>
+            </ProjectReference>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="_WindowsAppSDKResolveDeploymentManagerInitialize"
+        BeforeTargets="PrepareForBuild;WindowsAppRuntimeAutoInitializer;GenerateDeploymentManagerCpp;CoreCompile;ClCompile"
+        DependsOnTargets="_WindowsAppSDKGetDeploymentManagerManifest"
+        Condition="'$(WindowsAppSdkDeploymentManagerInitialize)'=='true' and '$(WindowsAppSDKSelfContained)'!='true' and '$(WindowsPackageType)'=='MSIX' and ('$(OutputType)'=='Exe' or '$(OutputType)'=='Winexe') and '$(DesignTimeBuild)'!='true'">
+        <PropertyGroup>
+            <_WindowsAppSDKDeploymentNamespaces>&lt;Namespace Prefix="f" Uri="http://schemas.microsoft.com/appx/manifest/foundation/windows10" /&gt;&lt;Namespace Prefix="uap10" Uri="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" /&gt;&lt;Namespace Prefix="rescap" Uri="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" /&gt;</_WindowsAppSDKDeploymentNamespaces>
+            <_WindowsAppSDKAppContainerQuery>@uap10:TrustLevel='appContainer' or (not(@uap10:TrustLevel) and (translate(@EntryPoint,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='windows.partialtrustapplication' or @uap10:RuntimeBehavior='windowsApp'))</_WindowsAppSDKAppContainerQuery>
+            <_WindowsAppSDKAppContainerQuery Condition="'$(WindowsAppSdkDeploymentManagerTrustLevel)'=='Partial'">true()</_WindowsAppSDKAppContainerQuery>
+            <_WindowsAppSDKAppContainerQuery Condition="'$(WindowsAppSdkDeploymentManagerTrustLevel)'=='Full'">false()</_WindowsAppSDKAppContainerQuery>
+        </PropertyGroup>
+        <!-- Preserve the existing default for ambiguous or mixed-trust packages. -->
+        <XmlPeek Condition="'@(_WindowsAppSDKDeploymentManifest->Count())'=='1'"
+            XmlInputPath="@(_WindowsAppSDKDeploymentManifest)"
+            Namespaces="$(_WindowsAppSDKDeploymentNamespaces)"
+            Query="/f:Package[f:Applications/f:Application and not(f:Applications/f:Application[not($(_WindowsAppSDKAppContainerQuery))]) and not(f:Capabilities/rescap:Capability[@Name='packageManagement'])]/f:Applications/f:Application/@Id">
+            <Output TaskParameter="Result" PropertyName="_WindowsAppSDKAppContainerApplicationIds" />
+        </XmlPeek>
+        <PropertyGroup>
+            <_WindowsAppSDKAppContainerWithoutPackageManagement Condition="'$(_WindowsAppSDKAppContainerApplicationIds)'!=''">true</_WindowsAppSDKAppContainerWithoutPackageManagement>
+        </PropertyGroup>
+        <PropertyGroup Condition="'$(_WindowsAppSDKAppContainerWithoutPackageManagement)'=='true' and '$(_WindowsAppSdkDeploymentManagerInitializeDefaulted)'=='true'">
+            <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
+        </PropertyGroup>
+        <Warning Condition="'$(_WindowsAppSDKAppContainerWithoutPackageManagement)'=='true' and '$(_WindowsAppSdkDeploymentManagerInitializeDefaulted)'=='true'"
+            Code="WASDK1010"
+            Text="Deployment Manager auto-initialization was disabled because this packaged AppContainer application does not declare packageManagement. Features using Windows App Runtime Main/Singleton packages require those packages to be deployed and registered for the current user. Provision them through your deployment process, or declare the packageManagement restricted capability and explicitly enable WindowsAppSdkDeploymentManagerInitialize to deploy them at startup." />
+        <Warning Condition="'$(_WindowsAppSDKAppContainerWithoutPackageManagement)'=='true' and '$(_WindowsAppSdkDeploymentManagerInitializeDefaulted)'!='true'"
+            Code="WASDK1010"
+            Text="WindowsAppSdkDeploymentManagerInitialize is explicitly enabled for a packaged AppContainer application without packageManagement. The setting is preserved, but startup can fail if Windows App Runtime Main/Singleton packages need deployment. Declare the packageManagement restricted capability, or provision the required packages outside the AppContainer and disable automatic deployment initialization." />
+    </Target>
 
 </Project>
