@@ -4,7 +4,7 @@
 1. Copy this template to a new file and rename for your request
 1. Edit/Replace all \*\*\*TODO\*\*\*
 1. Delete these DIRECTIONS :-)
-1. Save the new file to `specs/MSIX/ManifestSchema/filename.md` in the [WindowsAppSDK GitHub repository](https://github.com/Microsoft/WindowsAppSDK)
+1. Save the new file to `specs/MSIX/ManifestSchema/<name>-spec.md` in the [WindowsAppSDK GitHub repository](https://github.com/Microsoft/WindowsAppSDK)
 1. Create a pull request with your completed spec for review
 
 <br>
