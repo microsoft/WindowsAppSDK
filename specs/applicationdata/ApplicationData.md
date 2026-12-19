@@ -210,7 +210,7 @@ product). This object's context is determined in multiple ways:
 
 #2 is needed by components used in processes where the component author doesn't know the calling
 processes' context at build time, and isn't otherwise able to be handled the context at runtime. The
-application sets the context fo the process and component authors use whatever has been defined for
+application sets the context for the process and component authors use whatever has been defined for
 the process' context.
 
 This can also be used by application developers who prefer to compile the context into their
@@ -407,6 +407,18 @@ std::wstring GetStringFromResource(HMODULE module, PCWSTR resourceName, PCSTR re
         THROW_WIN32_ERROR(lastError);
     }
     return std::wstring{ reinterpret_cast<PCWSTR>(::LockResource(resourceValue)) };
+}
+
+std::wstring PublisherContextForUnpackaged()
+{
+    auto lock{ std::unique_lock<std::mutex>(g_unpackagedLock) };
+    return g_unpackagedPublisher;
+}
+
+std::wstring ProductContextForUnpackaged()
+{
+    auto lock{ std::unique_lock<std::mutex>(g_unpackagedLock) };
+    return g_unpackagedProduct;
 }
 ```
 
@@ -683,8 +695,8 @@ namespace Microsoft.Windows.Storage
         /// @see GetForUnpackaged(String, String)
         /// @see SetForUnpackaged()
         /// @see SetForUnpackaged(String, String)
-        /// @note The context will be set per SetContextForUnpackaged() if not currently set.
-        /// @warning An error occurs if the context is not currently set and is not defined in the executable's resources.
+        /// @note This can only succeed if `SetForUnpackaged()` or `SetForUnpackaged(String, String)` has already been successfully called in the process.
+        /// @warning An error occurs if the context is not currently set.
         [contract(ApplicationDataContract, 3)]
         [method_name("GetDefaultForUnpackaged")]
         static ApplicationData GetForUnpackaged();
@@ -703,7 +715,7 @@ namespace Microsoft.Windows.Storage
         /// @see ProductContextForUnpackaged
         /// @see SetContextForUnpackaged(String, String)
         /// @warning An error occurs if the context is not currently set, is not defined in the executable's resources,
-        ///          is set but differs from the executable's resources or the process has package identity.
+        ///          is set but differs from the executable's resources, or the process has package identity.
         [contract(ApplicationDataContract, 3)]
         static void SetContextForUnpackaged();
 
