@@ -21,10 +21,14 @@
     },
     "sdk-version": {
       "type": "sdk-version",
-      "args": [ "[8.0,)" ]
+      "args": [ "[10.0,)" ]
     }
   },
   "symbols": {
+    "HostIdentifier": {
+      "type": "bind",
+      "binding": "host:HostIdentifier"
+    },
     "safeProjectName": {
       "type": "derived",
       "valueSource": "name",
@@ -61,9 +65,8 @@
       "datatype": "choice",
       "description": "Base target framework moniker (TFM) for the WinUI project. Defaults to the installed SDK version.",
       "choices": [
-        { "choice": "net8.0", "description": "Target .NET 8" },
-        { "choice": "net9.0", "description": "Target .NET 9" },
-        { "choice": "net10.0", "description": "Target .NET 10" }
+        { "choice": "net10.0", "description": "Target .NET 10" },
+        { "choice": "net11.0", "description": "Target .NET 11" }
       ],
       "defaultValue": "net10.0"
     },
@@ -111,10 +114,37 @@
   },
   "postActions": [
     {
+      "condition": "(windowsSdkBuildToolsVersion == \"*\")",
+      "id": "pinWindowsSdkBuildTools",
+      "description": "Pin Microsoft.Windows.SDK.BuildTools to the latest stable version.",
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "continueOnError": true,
+      "manualInstructions": [ { "id": "pinWindowsSdkBuildToolsManually", "text": "Run 'dotnet add package Microsoft.Windows.SDK.BuildTools'" } ],
+      "args": {
+        "referenceType": "package",
+        "reference": "Microsoft.Windows.SDK.BuildTools",
+        "projectFileExtensions": ".csproj"
+      }
+    },
+    {
+      "condition": "(windowsAppSdkVersion == \"*\")",
+      "id": "pinWindowsAppSdk",
+      "description": "Pin Microsoft.WindowsAppSDK to the latest stable version.",
+      "actionId": "B17581D1-C5C9-4489-8F0A-004BE667B814",
+      "continueOnError": true,
+      "manualInstructions": [ { "id": "pinWindowsAppSdkManually", "text": "Run 'dotnet add package Microsoft.WindowsAppSDK'" } ],
+      "args": {
+        "referenceType": "package",
+        "reference": "Microsoft.WindowsAppSDK",
+        "projectFileExtensions": ".csproj"
+      }
+    },
+    {
       "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
       "continueOnError": true,
+      "id": "restore",
       "description": "Restore NuGet packages required by this project.",
-      "manualInstructions": [{ "text": "Run 'dotnet restore'" }]
+      "manualInstructions": [{ "id": "restoreManually", "text": "Run 'dotnet restore'" }]
     }
   ]
 }
