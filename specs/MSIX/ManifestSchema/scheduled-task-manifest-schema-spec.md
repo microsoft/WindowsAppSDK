@@ -1,8 +1,45 @@
-# MSIX Manifest Specification
+- [1. MSIX Manifest Specification](#1-msix-manifest-specification)
+- [2. windows.scheduledTask](#2-windowsscheduledtask)
+  - [2.1. Overview](#21-overview)
+- [3. Schema](#3-schema)
+  - [3.1. Examples](#31-examples)
+    - [3.1.1. Example 1](#311-example-1)
+    - [3.1.2. Example 2](#312-example-2)
+    - [3.1.3. Example 3](#313-example-3)
+  - [3.2. Details](#32-details)
+    - [3.2.1. `scheduled-task` namespace](#321-scheduled-task-namespace)
+    - [3.2.2. `windows.scheduledTask` extension category](#322-windowsscheduledtask-extension-category)
+    - [3.2.3. `<scheduled-task:Extension>`](#323-scheduled-taskextension)
+    - [3.2.4. `scheduled-task:Name`](#324-scheduled-taskname)
+    - [3.2.5. Extension activation attributes](#325-extension-activation-attributes)
+      - [3.2.5.1. Executable, parameters, and working directory](#3251-executable-parameters-and-working-directory)
+      - [3.2.5.2. Runtime behavior and trust level](#3252-runtime-behavior-and-trust-level)
+      - [3.2.5.3. Supported runtime and trust combinations](#3253-supported-runtime-and-trust-combinations)
+    - [3.2.6. `<scheduled-task:ScheduledTask>`](#326-scheduled-taskscheduledtask)
+    - [3.2.7. `<scheduled-task:RegistrationInfo>`](#327-scheduled-taskregistrationinfo)
+      - [3.2.7.1. System-managed registration metadata](#3271-system-managed-registration-metadata)
+    - [3.2.8. `<scheduled-task:Triggers>`](#328-scheduled-tasktriggers)
+    - [3.2.9. Common trigger elements](#329-common-trigger-elements)
+    - [3.2.10. `<scheduled-task:BootTrigger>`](#3210-scheduled-taskboottrigger)
+    - [3.2.11. `<scheduled-task:LogonTrigger>`](#3211-scheduled-tasklogontrigger)
+    - [3.2.12. `<scheduled-task:TimeTrigger>`](#3212-scheduled-tasktimetrigger)
+    - [3.2.13. `<scheduled-task:IdleTrigger>`](#3213-scheduled-taskidletrigger)
+    - [3.2.14. `<scheduled-task:SessionStateChangeTrigger>`](#3214-scheduled-tasksessionstatechangetrigger)
+    - [3.2.15. `<scheduled-task:CalendarTrigger>`](#3215-scheduled-taskcalendartrigger)
+    - [3.2.16. `<scheduled-task:Settings>`](#3216-scheduled-tasksettings)
+      - [3.2.16.1. Priority values](#32161-priority-values)
+- [4. General Commentary](#4-general-commentary)
+  - [4.1. Scheduled Task Features Not Supported](#41-scheduled-task-features-not-supported)
+  - [4.2. Value Validation](#42-value-validation)
+  - [4.3. Semantic Validation](#43-semantic-validation)
+  - [4.4. Task Scheduler Reference](#44-task-scheduler-reference)
+- [5. OPENISSUES](#5-openissues)
+
+# 1. MSIX Manifest Specification
 
 <br>
 
-# windows.scheduledTask
+# 2. windows.scheduledTask
 | Document                  | URL                                     |
 |---------------------------|-----------------------------------------|
 | GitHub Issue or Work Item | [Scheduled Tasks (#6415)](https://github.com/microsoft/WindowsAppSDK/issues/6415) |
@@ -10,7 +47,7 @@
 | Design Specification      | N/A |
 | API Specification         | N/A — this request specifies the manifest schema |
 
-## Overview
+## 2.1. Overview
 The `windows.scheduledTask` extension lets a package declare that Windows Task Scheduler should run
 one of the package's executables on a recurring or event-driven schedule.
 This is the classic "my MSIX app needs to do background work" case: logon agents, periodic
@@ -53,7 +90,7 @@ leaves nothing behind under `\Microsoft\Windows\MSIX\` in Task Scheduler.
 
 <br>
 
-# Schema
+# 3. Schema
 This request adds one new XML namespace and one new package-scope extension category. It reuses the
 existing runtime and trust values and preserves existing package-type and capability rules.
 
@@ -186,12 +223,12 @@ shared `f:ExtensionChoice` group is used by package-scope and application-scope 
 semantic validation must reject this category under `<Application>/<Extensions>`. Only one value is
 defined, and future revisions can add values without renaming the type.
 
-## Examples
+## 3.1. Examples
 Example 1 is a complete manifest. Examples 2 and 3 show only the `<scheduled-task:Extension>` element.
 Each goes inside `<Package>/<Extensions>` of a manifest like Example 1, which declares the
 `scheduled-task`, `uap10`, `uap11`, and `uap18` namespace prefixes.
 
-### Example 1
+### 3.1.1. Example 1
 A backup agent runs two minutes after the user signs in. It specifies `uap10:RuntimeBehavior`
 and `uap18:TrustLevel` independently. The named priority `belowNormal` corresponds to Task
 Scheduler's default priority (`7`).
@@ -258,7 +295,7 @@ Scheduler's default priority (`7`).
 </Package>
 ```
 
-### Example 2
+### 3.1.2. Example 2
 An uploader runs every hour, all day, every day, but only when the device is on AC power and a
 network is available. A `CalendarTrigger` with `ScheduleByDay` fires once a day at the
 `StartBoundary` time, and its `Repetition` re-runs the task every hour for the rest of that day. If
@@ -298,7 +335,7 @@ the device switches to battery power, the running instance is stopped.
 </scheduled-task:Extension>
 ```
 
-### Example 3
+### 3.1.3. Example 3
 Monthly maintenance compacts the backup catalog on the last Sunday of every month, starting at
 3:00 AM plus a random delay of up to 30 minutes. The task runs only when the device is idle. It
 stops if the user returns, and restarts when the device becomes idle again. Neither namespace
@@ -356,14 +393,14 @@ specifies `TrustLevel`, so the task runs in an AppContainer.
 </scheduled-task:Extension>
 ```
 
-## Details
+## 3.2. Details
 Each item added to the manifest is described below. Elements inside `<scheduled-task:ScheduledTask>` reuse the
 names, nesting, and value formats of the [Task Scheduler
 schema](https://learn.microsoft.com/windows/win32/taskschd/task-scheduler-schema-elements); the Task
 Scheduler type that each item mirrors is linked from its table. "Open issue N" refers to the
 numbered list in [OPENISSUES](#openissues).
 
-### `scheduled-task` namespace
+### 3.2.1. `scheduled-task` namespace
 
 | Question | Answer |
 |----|----|
@@ -378,7 +415,7 @@ numbered list in [OPENISSUES](#openissues).
 | Any other validations or restrictions? | The XSD validates the elements and attributes in this namespace. The Packaging API enforces the additional rules described in [Semantic Validation](#semantic-validation). |
 | How likely do you expect additional changes for this item in the future? | Low. The standard manifest [extensibility and versioning rules](#extensibility) apply. |
 
-### `windows.scheduledTask` extension category
+### 3.2.2. `windows.scheduledTask` extension category
 
 | Question | Answer |
 |----|----|
@@ -393,7 +430,7 @@ numbered list in [OPENISSUES](#openissues).
 | Any other validations or restrictions? | None. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `<scheduled-task:Extension>`
+### 3.2.3. `<scheduled-task:Extension>`
 
 | Question | Answer |
 |----|----|
@@ -408,7 +445,7 @@ numbered list in [OPENISSUES](#openissues).
 | Any other validations or restrictions? | <ul><li>Each extension becomes one task per user at `\Microsoft\Windows\MSIX\<UserSID>\<PackageFamilyName>\<scheduled-task:Name>`, running as the user the package is registered for.</li><li>Only Main, Optional, and Framework packages can declare this extension. A Bundle is a distribution container; each package inside it follows these rules.</li></ul> |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `scheduled-task:Name`
+### 3.2.4. `scheduled-task:Name`
 
 | Question | Answer |
 |----|----|
@@ -423,7 +460,7 @@ numbered list in [OPENISSUES](#openissues).
 | Any other validations or restrictions? | The task is registered at `\Microsoft\Windows\MSIX\<UserSID>\<PackageFamilyName>\<scheduled-task:Name>`, so the value only needs to be unique within the package; Windows adds the user and package family segments. The name identifies the task across package updates; changing it deletes the old task and registers a new one. See the Update step in [Schema](#schema). |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### Extension activation attributes
+### 3.2.5. Extension activation attributes
 
 `<scheduled-task:Extension>` accepts the existing extension activation attributes in their
 original namespaces, except for `EntryPoint` (including `uap18:EntryPoint`) and `StartPage`.
@@ -440,7 +477,7 @@ child.
 `uap11:Id` identifies the extension. It doesn't replace the required `scheduled-task:Name`
 or determine the task's name in Task Scheduler.
 
-#### Executable, parameters, and working directory
+#### 3.2.5.1. Executable, parameters, and working directory
 
 | Question | Answer |
 |----|----|
@@ -455,7 +492,7 @@ or determine the task's name in Task Scheduler.
 | Any other validations or restrictions? | Existing activation rules apply. The extension doesn't introduce unqualified `Parameters` or `CurrentDirectoryPath` attributes. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-#### Runtime behavior and trust level
+#### 3.2.5.2. Runtime behavior and trust level
 
 | Question | Answer |
 |----|----|
@@ -470,7 +507,7 @@ or determine the task's name in Task Scheduler.
 | Any other validations or restrictions? | The Packaging API checks the effective runtime and trust level during [Semantic Validation](#semantic-validation). For example, `uap18:TrustLevel="appContainer"` overrides `uap10:TrustLevel="mediumIL"` without overriding `uap10:RuntimeBehavior`. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-#### Supported runtime and trust combinations
+#### 3.2.5.3. Supported runtime and trust combinations
 
 Main, Optional, and Framework packages support the same four combinations, subject to
 existing capability rules.
@@ -482,7 +519,7 @@ not `packagedClassApp`. This extension doesn't introduce a new spelling.
 | Centennial | `packagedClassicApp` | Supported | Supported with `runFullTrust` |
 | Win32 a la carte | `win32App` | Supported | Supported with `runFullTrust` |
 
-### `<scheduled-task:ScheduledTask>`
+### 3.2.6. `<scheduled-task:ScheduledTask>`
 
 | Question | Answer |
 |----|----|
@@ -497,7 +534,7 @@ not `packagedClassApp`. This extension doesn't introduce a new spelling.
 | Any other validations or restrictions? | Its content mirrors the Task Scheduler [`<Task>`](https://learn.microsoft.com/windows/win32/taskschd/taskschedulerschema-task-element) element, minus the omitted constructs. See [Extensibility](#extensibility). |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `<scheduled-task:RegistrationInfo>`
+### 3.2.7. `<scheduled-task:RegistrationInfo>`
 
 | Question | Answer |
 |----|----|
@@ -512,7 +549,7 @@ not `packagedClassApp`. This extension doesn't introduce a new spelling.
 | Any other validations or restrictions? | The manifest can't specify `URI`. Task Scheduler sets it to the path Windows deployment supplies at registration. See [System-managed registration metadata](#system-managed-registration-metadata) for the values Windows deployment supplies. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-#### System-managed registration metadata
+#### 3.2.7.1. System-managed registration metadata
 
 Each time Windows deployment registers or updates a task, it sets the following Task Scheduler
 `RegistrationInfo` fields, even if the manifest omits `<scheduled-task:RegistrationInfo>`.
@@ -527,7 +564,7 @@ Each time Windows deployment registers or updates a task, it sets the following 
 For example, if `ms-resource:PublisherDisplayName` resolves to `Contoso Ltd.` for that user,
 Windows deployment writes `Contoso Ltd.` to `Author`, not the resource reference.
 
-### `<scheduled-task:Triggers>`
+### 3.2.8. `<scheduled-task:Triggers>`
 
 | Question | Answer |
 |----|----|
@@ -542,7 +579,7 @@ Windows deployment writes `Contoso Ltd.` to `Author`, not the resource reference
 | Any other validations or restrictions? | The standard manifest [extensibility rules](#extensibility) apply. |
 | How likely do you expect additional changes for this item in the future? | Low to medium. New trigger types could be added later. |
 
-### Common trigger elements
+### 3.2.9. Common trigger elements
 
 Each trigger can specify an `EndBoundary`, the date and time after which that trigger can no
 longer start the task. When all of a task's triggers have passed their end boundaries, the
@@ -561,7 +598,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Any other validations or restrictions? | The Packaging API checks each trigger independently. If both boundaries are present, `EndBoundary` must be later than `StartBoundary`. If `Repetition/Duration` is present, it must be at least as long as `Repetition/Interval`. See [Semantic Validation](#semantic-validation). |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `<scheduled-task:BootTrigger>`
+### 3.2.10. `<scheduled-task:BootTrigger>`
 
 | Question | Answer |
 |----|----|
@@ -576,7 +613,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Any other validations or restrictions? | Windows deployment adds the trigger only if the package is registered for `LocalSystem` (Open issue 3). For every other account, it ignores the trigger and keeps the task's other triggers. If no triggers remain, the task can run only on demand, subject to `Settings/AllowStartOnDemand`. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `<scheduled-task:LogonTrigger>`
+### 3.2.11. `<scheduled-task:LogonTrigger>`
 
 | Question | Answer |
 |----|----|
@@ -591,7 +628,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Any other validations or restrictions? | Only the sign-in of the account for which the package is registered can fire this trigger. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `<scheduled-task:TimeTrigger>`
+### 3.2.12. `<scheduled-task:TimeTrigger>`
 
 | Question | Answer |
 |----|----|
@@ -606,7 +643,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Any other validations or restrictions? | None beyond the common trigger elements. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `<scheduled-task:IdleTrigger>`
+### 3.2.13. `<scheduled-task:IdleTrigger>`
 
 | Question | Answer |
 |----|----|
@@ -621,7 +658,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Any other validations or restrictions? | None. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `<scheduled-task:SessionStateChangeTrigger>`
+### 3.2.14. `<scheduled-task:SessionStateChangeTrigger>`
 
 | Question | Answer |
 |----|----|
@@ -636,7 +673,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Any other validations or restrictions? | Only session-state changes for the account for which the package is registered can fire this trigger. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
-### `<scheduled-task:CalendarTrigger>`
+### 3.2.15. `<scheduled-task:CalendarTrigger>`
 
 | Question | Answer |
 |----|----|
@@ -670,7 +707,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | `ScheduleByMonthDayOfWeek/DaysOfWeek` | Container of empty day elements, as for `ScheduleByWeek` | **Required** |
 | `ScheduleByMonthDayOfWeek/Months` | Container of empty month elements, as for `ScheduleByMonth` | Optional |
 
-### `<scheduled-task:Settings>`
+### 3.2.16. `<scheduled-task:Settings>`
 
 | Question | Answer |
 |----|----|
@@ -713,7 +750,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 For any `MaintenanceSettings`, `Period` is required. `Deadline` and `Exclusive` are optional.
 When `Deadline` is present, the Packaging API rejects it unless it is longer than `Period`.
 
-#### Priority values
+#### 3.2.16.1. Priority values
 
 Windows deployment passes numeric `Priority` values from `2` through `10` unchanged to Task
 Scheduler. It converts the following case-sensitive manifest names to their numeric equivalents:
@@ -732,7 +769,7 @@ Use a number to specify `3`, `4`, `6`, or `8`.
 
 <br>
 
-# General Commentary
+# 4. General Commentary
 `windows.scheduledTask` is a **package-scope** extension. It lives under
 `<Package>/<Extensions>` in Main, Optional, and Framework packages. A package can declare
 multiple tasks, and task names MUST be unique across the package. `Executable` and
@@ -742,7 +779,7 @@ supported. See [Extension activation attributes](#extension-activation-attribute
 `<scheduled-task:ScheduledTask>` uses the Task Scheduler 2.0 element names for triggers, settings,
 and supported registration information, as well as its `xs:duration` and `xs:dateTime` formats.
 
-## Scheduled Task Features Not Supported
+## 4.1. Scheduled Task Features Not Supported
 
 The [Task Scheduler API](https://learn.microsoft.com/windows/win32/api/taskschd/nn-taskschd-itaskdefinition)
 lets developers configure the following features that the manifest schema does not expose:
@@ -799,7 +836,7 @@ lets developers configure the following features that the manifest schema does n
     the task when a package update removes its declaration or the package is deregistered for
     the user.
 
-## Value Validation
+## 4.2. Value Validation
 
 The XSD restricts individual values to the formats and ranges Task Scheduler accepts. The Packaging
 API enforces the remaining rules during [Semantic Validation](#semantic-validation).
@@ -848,7 +885,7 @@ Because these durations have no year or month part, any two of them can always b
 `StartBoundary` from a base type shared by every trigger. Each trigger type declares `StartBoundary`
 itself, as required or optional.
 
-## Semantic Validation
+## 4.3. Semantic Validation
 
 During semantic validation of `AppxManifest.xml`, the Packaging API performs the following checks
 because the extension's XSD can't express them:
@@ -883,14 +920,14 @@ because the extension's XSD can't express them:
 6. **Maintenance deadline.** For each `MaintenanceSettings` that specifies `Deadline`, compare it
    with `Period`. Reject a deadline that is shorter than or equal to the period.
 
-## Task Scheduler Reference
+## 4.4. Task Scheduler Reference
 
 For the meaning of each trigger and setting, see the [Task Scheduler
 documentation](https://learn.microsoft.com/windows/win32/taskschd/task-scheduler-start-page).
 
 <br>
 
-# OPENISSUES
+# 5. OPENISSUES
 1. **`WakeToRun` setting**
     * **Question:** `WakeToRun` tells Task Scheduler to wake the computer when it's time to run the
       task, and to keep the computer awake until the task completes. This affects battery life and
