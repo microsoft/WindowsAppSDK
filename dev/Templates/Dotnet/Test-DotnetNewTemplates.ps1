@@ -90,7 +90,7 @@ param(
     [string]$DotnetSdkVersion,
 
     [Parameter()]
-    [string]$WindowsAppSdkVersion = '*',
+    [string]$WindowsAppSdkVersion = '1.8.260317003',
 
     [Parameter()]
     [switch]$KeepWorkingDirectory
@@ -101,8 +101,8 @@ $ErrorActionPreference = 'Stop'
 
 $script:exitCode = 0
 # WindowsAppSDK NuGet version passed to `dotnet new --wasdk-version` when
-# scaffolding. Defaults to '*' (latest stable); a caller or the pipeline can pin
-# a known-good version to work around a bad latest package.
+# scaffolding. Defaults to a known-compatible floor for this test suite; callers
+# can override it for explicit compatibility coverage.
 $script:windowsAppSdkVersion = $WindowsAppSdkVersion
 $results = New-Object System.Collections.Generic.List[object]
 $appExecutables = New-Object System.Collections.Generic.List[object]
