@@ -1,4 +1,14 @@
-# MSIX Manifest Specification
+- [1. MSIX Manifest Specification](#1-msix-manifest-specification)
+- [2. ***\*\*\*TODO\*\*\*: Name of your feature (e.g. UninstallTask)***](#2-todo-name-of-your-feature-eg-uninstalltask)
+  - [2.1. Overview](#21-overview)
+- [3. Schema](#3-schema)
+  - [3.1. Examples](#31-examples)
+    - [3.1.1. Example 1](#311-example-1)
+  - [3.2. Details](#32-details)
+- [4. General Commentary](#4-general-commentary)
+- [5. OPENISSUES](#5-openissues)
+
+# 1. MSIX Manifest Specification
 
 ***DIRECTIONS:***
 1. Copy this template to a new file and rename for your request
@@ -9,7 +19,7 @@
 
 <br>
 
-# ***\*\*\*TODO\*\*\*: Name of your feature (e.g. UninstallTask)***
+# 2. ***\*\*\*TODO\*\*\*: Name of your feature (e.g. UninstallTask)***
 | Document                  | URL                                     |
 |---------------------------|-----------------------------------------|
 | GitHub Issue or Work Item | ***\*\*\*TODO\*\*\**** *e.g. https://task/ms/123456]* or *[#12345](https://github.com/microsoft/WindowsAppSDK/issues/12345)* |
@@ -17,7 +27,7 @@
 | Design Specification      | ***\*\*\*TODO\*\*\**** *Link to associated dev design spec*           |
 | API Specification         | ***\*\*\*TODO\*\*\**** *Link to associated API spec*                  |
 
-## Overview
+## 2.1. Overview
 ***\*\*\*TODO\*\*\**** Describe the end-to-end scenarios that are enabled by this feature, and their business justification.
 
 | Question | Answer |
@@ -28,14 +38,14 @@
 
 <br>
 
-# Schema
+# 3. Schema
 ***\*\*\*TODO\*\*\**** Describe in prose what information will be added to the manifest, and the purpose of each piece of information.
 
-## Examples
+## 3.1. Examples
 ***\*\*\*TODO\*\*\**** Add at least one example of how the information will be declared in the manifest, in XML form.
 Copy the template for additional examples if needed.
 
-### Example 1
+### 3.1.1. Example 1
 ***\*\*\*TODO\*\*\**** Describe the scenario covered by this example.
 
 ```xml
@@ -52,7 +62,7 @@ Copy the template for additional examples if needed.
 <!-- ***TODO*** Example AppxManifest.xml snippet END -->
 ```
 
-## Details
+## 3.2. Details
 ***\*\*\*TODO\*\*\**** For each item (element, attribute, enumeration, etc.) being added to the manifest, make a copy of the table below and fill out its details.
 
 | Question | Answer |
@@ -70,6 +80,8 @@ Copy the template for additional examples if needed.
 
 <br>
 
-# General Commentary
+# 4. General Commentary
 ***\*\*\*TODO\*\*\**** Describe any other relevant or contextual information not covered above.
 
+# 5. OPENISSUES
+***\*\*\*TODO\*\*\**** Numbered list of open issues (if any). If none then replace this with "N/A"
