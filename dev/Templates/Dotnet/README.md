@@ -68,8 +68,12 @@ Reactor apps are packaged (single-project MSIX) by default and reference the
 [`Microsoft.UI.Reactor`](https://www.nuget.org/packages/Microsoft.UI.Reactor)
 preview NuGet package. They require .NET 10 or later. Like the WinUI templates,
 they reference `Microsoft.Windows.SDK.BuildTools.WinApp` so `dotnet run` launches
-the app with full MSIX package identity. Pin a specific Reactor package version
-at scaffold time with `--reactor-version`. `reactor-singlefile` is the one
+the app with full MSIX package identity. By default the generated project
+references Reactor with the floating version `*-*`, so each restore picks up the
+latest `Microsoft.UI.Reactor` (and `Microsoft.UI.Reactor.Devtools`) prerelease
+and a new Reactor release doesn't need a new template pack. To pin a specific
+version instead, pass `--reactor-version` at scaffold time or edit the
+`PackageReference` versions afterwards. `reactor-singlefile` is the one
 exception to the project layout: see
 [Quickstart a single-file Reactor app](#quickstart-a-single-file-reactor-app).
 
