@@ -20,7 +20,7 @@ A sample of the commands it provides:
 
 | Command | Use it to |
 |---------|-----------|
-| `winapp run .` | Build and launch the app, with package identity if it is packaged |
+| `winapp run` | Build and launch the app, with package identity if it is packaged |
 | `winapp find-ui "<query>" --source reactor` | Find a working Reactor code example before writing a component from scratch |
 | `winapp ask "<question>"` | Search Microsoft Learn and WinUI samples for how a Windows feature works. Sends the question to Microsoft Learn |
 | `winapp find-api "<name>"` | Check that a Windows type or member exists in this project before using it |
@@ -40,7 +40,7 @@ Prefer these over hand-rolled scripts for packaging, signing, and UI verificatio
 1. From the project directory, run `dotnet build` and fix any build errors. For
    an unknown type or member (`CS0117`, `CS0246`, or `CS1061`), look it up
    with `winapp find-api` instead of guessing another name.
-2. Launch with `winapp run . --detach`. It prints the app's PID and leaves the
+2. Launch with `winapp run --detach`. It prints the app's PID and leaves the
    app running with DevTools attached. Use the PID as `<app>` below.
 3. Run `winapp ui inspect -a <app> --interactive`. Use the reported selectors with
    `winapp ui invoke` or `winapp ui set-value` to exercise the changed UI,
@@ -55,7 +55,7 @@ Prefer these over hand-rolled scripts for packaging, signing, and UI verificatio
 5. If the app is slow, measure before changing code:
 
    ```powershell
-   winapp run . --profile <empty-folder> --detach   # prints a capture ID
+   winapp run --profile <empty-folder> --detach   # prints a capture ID
    # use the app, then:
    winapp perf stop <capture-id>
    winapp perf analyze <empty-folder>
