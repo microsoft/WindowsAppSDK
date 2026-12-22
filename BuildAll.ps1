@@ -126,14 +126,18 @@ if (($AzureBuildStep -eq 'all') -or ($AzureBuildStep -eq 'PackNuget')) {
         }
     }
 
-    function Resolve-VersionExpression([string]$Value) {
+    function Resolve-VersionExpression([string]$Value, [string[]]$Resolving = @()) {
         $resolved = $Value
         foreach ($propertyMatch in [regex]::Matches($Value, '\$\(([^)]+)\)')) {
             $propertyName = $propertyMatch.Groups[1].Value
+            if ($Resolving -contains $propertyName) {
+                throw "Cyclic package version property: '$propertyName'."
+            }
             if (-not $msbuildProps.ContainsKey($propertyName)) {
                 throw "Package version property '$propertyName' was not found."
             }
-            $resolved = $resolved.Replace($propertyMatch.Value, $msbuildProps[$propertyName])
+            $propertyValue = Resolve-VersionExpression $msbuildProps[$propertyName] ($Resolving + $propertyName)
+            $resolved = $resolved.Replace($propertyMatch.Value, $propertyValue)
         }
         return $resolved
     }
@@ -250,7 +254,7 @@ Try {
     if (($AzureBuildStep -eq "all") -Or (($AzureBuildStep -eq "BuildFoundation") -Or ($AzureBuildStep -eq "BuildMRT") -Or ($AzureBuildStep -eq "PreFastSetup")))
     {
         NugetRestore "WindowsAppRuntime" "WindowsAppRuntime.sln"
-        NugetRestore "Microsoft.WindowsAppRuntime.Bootstrap.Net" "dev\Bootstrap\CS\Microsoft.WindowsAppRuntime.Bootstrap.Net\Microsoft.WindowsAppRuntime.Bootstrap.Net.csproj"
+        NugetRestore "Microsoft.WindowsAppRuntime.Bootstrap.Net" "base\dev\Bootstrap\CS\Microsoft.WindowsAppRuntime.Bootstrap.Net\Microsoft.WindowsAppRuntime.Bootstrap.Net.csproj"
         if ($Platform -ieq "arm64ec")
         {
             # Most managed projects intentionally map ARM64EC to arm64 in WindowsAppRuntime.sln.
@@ -361,7 +365,7 @@ Try {
         #    Build windowsAppRuntime.sln (anyCPU) and move output to staging.
         #------------------
         # build and restore AnyCPU
-        & $msBuildPath /restore "dev\Bootstrap\CS\Microsoft.WindowsAppRuntime.Bootstrap.Net\Microsoft.WindowsAppRuntime.Bootstrap.Net.csproj" /p:Configuration=$configurationForMrtAndAnyCPU /p:Platform=AnyCPU /p:RestoreConfigFile=NuGet.config
+        & $msBuildPath /restore "base\dev\Bootstrap\CS\Microsoft.WindowsAppRuntime.Bootstrap.Net\Microsoft.WindowsAppRuntime.Bootstrap.Net.csproj" /p:Configuration=$configurationForMrtAndAnyCPU /p:Platform=AnyCPU /p:RestoreConfigFile=NuGet.config
         if ($lastexitcode -ne 0)
         {
             write-host "ERROR: msbuild.exe Microsoft.WindowsAppRuntime.Bootstrap.Net.csproj FAILED."
@@ -417,27 +421,13 @@ Try {
         }
 
         $nuSpecsPath = "build\NuSpecs"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.targets" -Destination "$BasePath\build\native\Microsoft.WindowsAppSDK.Foundation.targets"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.props" -Destination "$BasePath\build\native\Microsoft.WindowsAppSDK.Foundation.props"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.C.props" -Destination "$BasePath\build\native"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.WinRt.props" -Destination "$BasePath\build\native"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.AutoInitializer.targets" -Destination "$BasePath\build\native"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.Bootstrap.targets" -Destination "$BasePath\build\native"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.CompatibilitySetter.targets" -Destination "$BasePath\build\native"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.DeploymentManager.targets" -Destination "$BasePath\build\native"
-        Copy-Item -Path "$nuSpecsPath\WindowsAppSDK-Nuget-Native.UndockedRegFreeWinRT.targets" -Destination "$BasePath\build\native"
+        Copy-Item -Path "$nuSpecsPath\native\Microsoft.WindowsAppSDK.targets" -Destination "$BasePath\build\native\Microsoft.WindowsAppSDK.Foundation.targets"
+        Copy-Item -Path "$nuSpecsPath\native\Microsoft.WindowsAppSDK.props" -Destination "$BasePath\build\native\Microsoft.WindowsAppSDK.Foundation.props"
+        Copy-Item -Path "$nuSpecsPath\native\Microsoft.WindowsAppSDK.C.props" -Destination "$BasePath\build\native"
+        Copy-Item -Path "$nuSpecsPath\native\Microsoft.WindowsAppSDK.WinRt.props" -Destination "$BasePath\build\native"
 
         Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.targets" -Destination "$BasePath\build"
         Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.props" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.AutoInitializer.CS.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.AutoInitializerCommon.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Bootstrap.CS.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.BootstrapCommon.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.CompatibilitySetter.CS.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.DeploymentManager.CS.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.DeploymentManagerCommon.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.UndockedRegFreeWinRT.CS.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.UndockedRegFreeWinRTCommon.targets" -Destination "$BasePath\build"
 
         Copy-Item -Path "$nuSpecsPath\AppxManifest.xml" -Destination "$BasePath\AppxManifest.xml"
 
@@ -451,7 +441,7 @@ Try {
 
             Copy-Item -path "BuildOutput\$configurationForMrtAndAnyCPU\$platformToRun\mrm\MRM.lib" -destination "$BasePath\lib\win10-$platformToRun" -force
 
-            if($platformToRun -eq "x86")
+            if($platformToRun -eq $platform.Split(",")[0])
             {
                 Copy-Item -path "BuildOutput\$configurationForMrtAndAnyCPU\$platformToRun\Microsoft.Windows.ApplicationModel.Resources.Projection\Microsoft.Windows.ApplicationModel.Resources.Projection.dll" -destination "$BasePath\lib\net6.0-windows10.0.17763.0" -force
                 Copy-Item -path "BuildOutput\$configurationForMrtAndAnyCPU\$platformToRun\Microsoft.Windows.ApplicationModel.Resources.Projection\Microsoft.Windows.ApplicationModel.Resources.Projection.pdb" -destination "$BasePath\lib\net6.0-windows10.0.17763.0" -force
@@ -466,9 +456,6 @@ Try {
         Copy-Item -Path "$MRTSourcesDirectory\packaging\README.md" -Destination "$BasePath\build"
         Copy-Item -Path "$MRTSourcesDirectory\mrt\core\src\MRM.h" -Destination "$BasePath\include"
         Copy-Item -Path "$MRTSourcesDirectory\mrt\Microsoft.Windows.ApplicationModel.Resources\src\Microsoft.Windows.ApplicationModel.Resources.idl" -Destination "$BasePath\include"
-
-        # If AnyCPU generates another dll it needs to be added here.
-        Copy-Item -path "BuildOutput\$configurationForMrtAndAnyCPU\anycpu\Microsoft.WindowsAppRuntime.Bootstrap.Net\Microsoft.WindowsAppRuntime.Bootstrap.Net.dll"  -destination "$BasePath\lib\net6.0-windows10.0.17763.0"
 
         #------------------
         #    Move other files and prepare manifest and appxmanifest.xml
@@ -540,13 +527,6 @@ Try {
             -Source (Join-Path $BasePath 'build') `
             -dest (Join-Path $ComponentBasePath 'buildTransitive')
 
-        # Copy transport package specific props / targets after we are done copying
-        # for the other package.
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.TransportPackage.targets" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.TransportPackage.props" -Destination "$BasePath\build"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.TransportPackage.targets" -Destination "$BasePath\build\native"
-        Copy-Item -Path "$nuSpecsPath\Microsoft.WindowsAppSDK.Foundation.TransportPackage.props" -Destination "$BasePath\build\native"
-
         build\Scripts\RobocopyWrapper.ps1 `
             -Source (Join-Path $BasePath 'lib\uap10.0') `
             -dest (Join-Path $ComponentBasePath 'metadata')
@@ -554,7 +534,9 @@ Try {
         build\scripts\CopyContents.ps1 `
             -SourceDir "$PSScriptRoot\$BasePath" `
             -ContentsList @('lib') `
-            -Exclude @('*.winmd', '*.pdb', '*.lib') `
+            -Exclude @('*.winmd', '*.pdb', '*.lib',
+                'Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll',
+                'Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll') `
             -TargetDir $ComponentBasePath
 
         build\scripts\CopyContents.ps1 `
@@ -565,6 +547,12 @@ Try {
 
         foreach($platformToRun in $platform.Split(","))
         {
+            foreach ($helper in @('PushNotificationsLongRunningTask', 'PushNotificationsLongRunningTask.StartupTask'))
+            {
+                $helperDirectory = "$ComponentBasePath\tools\framework\win-$platformToRun\$helper"
+                $null = New-Item -ItemType Directory -Path $helperDirectory -Force
+                Copy-Item -LiteralPath "$PSScriptRoot\$BasePath\runtimes\win10-$platformToRun\native\$helper.exe" -Destination $helperDirectory -Force
+            }
             build\Scripts\RobocopyWrapper.ps1 `
                 -Source "$PSScriptRoot\$BasePath\lib\win10-$platformToRun" `
                 -dest "$ComponentBasePath\lib\native\$platformToRun"
@@ -572,17 +560,24 @@ Try {
             build\scripts\CopyContents.ps1 `
                 -SourceDir "$PSScriptRoot\$BasePath\runtimes\win10-$platformToRun" `
                 -ContentsList @(
-                    'native\DeploymentAgent.exe',
                     'native\Microsoft.Windows.ApplicationModel.Resources.dll',
-                    'native\Microsoft.WindowsAppRuntime.dll',
+                    'native\Microsoft.WindowsAppRuntime.Foundation.dll',
                     'native\Microsoft.WindowsAppRuntime.Insights.Resource.dll',
-                    'native\Microsoft.WindowsAppRuntime.pri',
+                    'native\Microsoft.WindowsAppRuntime.Foundation.pri',
                     'native\MRM.dll',
                     'native\PushNotificationsLongRunningTask.ProxyStub.dll',
                     'native\RestartAgent.exe') `
                 -TargetDir "$ComponentBasePath\runtimes-framework\win-$platformToRun"
         }
 
+        foreach ($name in @('DynamicDependency', 'WindowsAppRuntime'))
+        {
+            Remove-Item -LiteralPath "$ComponentBasePath\metadata\Microsoft.Windows.ApplicationModel.$name.winmd"
+        }
+        foreach ($header in @('MsixDynamicDependency.h', 'wil_msixdynamicdependency.h'))
+        {
+            Remove-Item -LiteralPath "$ComponentBasePath\include\$header" -ErrorAction SilentlyContinue
+        }
         Copy-Item -Path "$nuSpecsPath\package.appxfragment" -Destination "$ComponentBasePath\runtimes-framework\package.appxfragment"
         Copy-Item -Path "$nuSpecsPath\microsoft.windowsappsdk.foundation-config.cmake" -Destination "$ComponentBasePath\build\cmake\microsoft.windowsappsdk.foundation-config.cmake"
 
@@ -615,23 +610,6 @@ Try {
     }
     if (($AzureBuildStep -eq "all") -Or ($AzureBuildStep -eq "PackNuget"))
     {
-        # Remove ProjectCapability for the one in the transport package
-        $propsFilePath = (Join-Path $BasePath 'build\Microsoft.WindowsAppSDK.Foundation.props')
-        [xml]$wasFoundationProps = Get-Content -Encoding UTF8 -Path $propsFilePath
-        foreach ($projectCapability in $wasFoundationProps.Project.ItemGroup.ProjectCapability)
-        {
-            if ($projectCapability.Id -eq "VersionSpecific")
-            {
-                $wasFoundationProps.Project.RemoveChild($projectCapability.ParentNode)
-                break
-            }
-        }
-        # Note: For some reason, the Save method does not work by default
-        # with the path relative to the current working directory.
-        # So we prepend the current working directory to the path.
-        $propsFileSavePath = Join-Path $PWD $propsFilePath
-        $wasFoundationProps.Save($propsFileSavePath)
-
         # Fix up ProjectCapability versions
         $FoundationBuildPaths = @(
             'build',
@@ -640,34 +618,17 @@ Try {
 
         foreach ($BuildPath in $FoundationBuildPaths)
         {
-            # Keep ProjectCapability and update the version for the one in the component package
+            # Update the version-specific component capability.
             $propsFilePath = (Join-Path $ComponentBasePath "$BuildPath\Microsoft.WindowsAppSDK.Foundation.props")
             [xml]$wasFoundationProps = Get-Content -Encoding UTF8 -Path $propsFilePath
-            foreach ($projectCapability in $wasFoundationProps.Project.ItemGroup.ProjectCapability)
+            foreach ($projectCapability in $wasFoundationProps.Project.SelectNodes("*[local-name()='ItemGroup']/*[local-name()='ProjectCapability']"))
             {
                 if ($projectCapability.Id -eq "VersionSpecific")
                 {
                     $projectCapability.Include = "Microsoft.WindowsAppSDK.Foundation.$ComponentPackageVersion"
                 }
             }
-            $wasFoundationProps.Save($propsFileSavePath)
-        }
-
-        $nuspecPath = "BuildOutput\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec"
-        Copy-Item -Path ".\build\NuSpecs\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec" -Destination $nuspecPath
-
-        # Add the version to the nuspec.
-        [xml]$publicNuspec = Get-Content -Path $nuspecPath
-        $publicNuspec.package.metadata.version = $PackageVersion
-        Set-Content -Value $publicNuspec.OuterXml $nuspecPath
-
-        # Make the foundation transport package.
-        nuget pack $nuspecPath -BasePath $BasePath -OutputDirectory $OutputDirectory
-
-        if ($lastexitcode -ne 0)
-        {
-            write-host "ERROR: nuget.exe pack $nuspecPath FAILED."
-            exit 1
+            $wasFoundationProps.Save((Join-Path $PWD $propsFilePath))
         }
 
         $nuspecPath = "BuildOutput\Microsoft.WindowsAppSDK.Foundation.nuspec"
@@ -695,7 +656,7 @@ Try {
 
         Set-Content -Value $publicNuspec.OuterXml $nuspecPath
 
-        # Make the foundation transport package.
+        # Pack the Foundation component.
         nuget pack $nuspecPath -BasePath $ComponentBasePath -OutputDirectory $OutputDirectory
 
         if ($lastexitcode -ne 0)
@@ -703,6 +664,7 @@ Try {
             write-host "ERROR: nuget.exe pack $nuspecPath FAILED."
             exit 1
         }
+        & "$PSScriptRoot\build\Test-ComponentPackage.ps1" -PackagePath (Join-Path $OutputDirectory "Microsoft.WindowsAppSDK.Foundation.$ComponentPackageVersion.nupkg")
     }
     if (($AzureBuildStep -eq "all") -Or ($AzureBuildStep -eq "BuildTemplates"))
     {

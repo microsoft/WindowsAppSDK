@@ -1,7 +1,11 @@
 <!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
 <Project DefaultTargets="Test" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
-    <NuSpecsPath Condition="'$(NuSpecsPath)'==''">$(MSBuildThisFileDirectory)..\..\..\build\NuSpecs</NuSpecsPath>
+    <NuSpecsPath Condition="'$(NuSpecsPath)'==''">$(MSBuildThisFileDirectory)..\..\..\base\build\NuSpecs</NuSpecsPath>
+    <NativeInitializerTargets>$(NuSpecsPath)\native\Microsoft.WindowsAppSDK.AutoInitializer.targets</NativeInitializerTargets>
+    <NativeDeploymentTargets>$(NuSpecsPath)\native\Microsoft.WindowsAppSDK.DeploymentManager.targets</NativeDeploymentTargets>
+    <NativeInitializerTargets Condition="!Exists('$(NativeInitializerTargets)')">$(NuSpecsPath)\WindowsAppSDK-Nuget-Native.AutoInitializer.targets</NativeInitializerTargets>
+    <NativeDeploymentTargets Condition="!Exists('$(NativeDeploymentTargets)')">$(NuSpecsPath)\WindowsAppSDK-Nuget-Native.DeploymentManager.targets</NativeDeploymentTargets>
     <WindowsPackageType Condition="'$(WindowsPackageType)'==''">MSIX</WindowsPackageType>
     <OutputType Condition="'$(OutputType)'==''">WinExe</OutputType>
     <DefineConstants>EXISTING_MANAGED_CONSTANT</DefineConstants>
@@ -17,8 +21,8 @@
   </ItemGroup>
   <Import Project="$(NuSpecsPath)\Microsoft.WindowsAppSDK.DeploymentManagerCommon.targets" />
   <Import Project="$(NuSpecsPath)\Microsoft.WindowsAppSDK.AutoInitializer.CS.targets" Condition="'$(TestLanguage)'=='Managed'" />
-  <Import Project="$(NuSpecsPath)\WindowsAppSDK-Nuget-Native.DeploymentManager.targets" Condition="'$(TestLanguage)'=='Native' and '$(WindowsAppSdkDeploymentManagerInitialize)'=='true'" />
-  <Import Project="$(NuSpecsPath)\WindowsAppSDK-Nuget-Native.AutoInitializer.targets" Condition="'$(TestLanguage)'=='Native'" />
+  <Import Project="$(NativeDeploymentTargets)" Condition="'$(TestLanguage)'=='Native' and '$(WindowsAppSdkDeploymentManagerInitialize)'=='true'" />
+  <Import Project="$(NativeInitializerTargets)" Condition="'$(TestLanguage)'=='Native'" />
   <PropertyGroup>
     <_NativeDeploymentTarget Condition="'$(TestLanguage)'=='Native' and '$(WindowsAppSdkDeploymentManagerInitialize)'=='true'">GenerateDeploymentManagerCpp;</_NativeDeploymentTarget>
   </PropertyGroup>

@@ -9,6 +9,33 @@
 
 #include "MddWin11.h"
 
+#ifdef WINDOWSAPPSDK_BASE_VERSIONINFO
+#include <WindowsAppSDK-VersionInfo.h>
+static constexpr ::Microsoft::WindowsAppSDK::VersionInfo c_embeddedVersionInfo
+{
+    {
+        Microsoft::WindowsAppSDK::Release::Major,
+        Microsoft::WindowsAppSDK::Release::Minor,
+        Microsoft::WindowsAppSDK::Release::Patch,
+        Microsoft::WindowsAppSDK::Release::MajorMinor,
+        Microsoft::WindowsAppSDK::Release::Channel,
+        Microsoft::WindowsAppSDK::Release::VersionTag,
+        Microsoft::WindowsAppSDK::Release::VersionShortTag
+    },
+    {
+        { Microsoft::WindowsAppSDK::Runtime::Identity::Publisher, Microsoft::WindowsAppSDK::Runtime::Identity::PublisherId },
+        {
+            Microsoft::WindowsAppSDK::Runtime::Version::Major,
+            Microsoft::WindowsAppSDK::Runtime::Version::Minor,
+            Microsoft::WindowsAppSDK::Runtime::Version::Build,
+            Microsoft::WindowsAppSDK::Runtime::Version::Revision,
+            Microsoft::WindowsAppSDK::Runtime::Version::UInt64,
+            Microsoft::WindowsAppSDK::Runtime::Version::DotQuadString
+        }
+    }
+};
+#endif
+
 // Function prototype of the function exported by the resource DLL
 // (defined later in the build pipeline so we can't #include a header from there)
 STDAPI_(const void*) WindowsAppRuntime_GetVersionInfo();
@@ -31,6 +58,13 @@ public:
             return g_test_frameworkPackageFamilyName;
         }
 
+#ifdef WINDOWSAPPSDK_BASE_VERSIONINFO
+        if (!LoadResourceModule(false))
+        {
+            static const std::wstring name{ Microsoft::WindowsAppSDK::Runtime::Packages::Framework::PackageFamilyName };
+            return name;
+        }
+#endif
         const uint32_t c_frameworkPackageFamilyNameResourceId{ 10002 };
         static std::wstring frameworkPackageFamilyName{ LoadStringWFromResource(c_frameworkPackageFamilyNameResourceId) };
         return frameworkPackageFamilyName;
@@ -43,6 +77,13 @@ public:
             return g_test_mainPackageFamilyName;
         }
 
+#ifdef WINDOWSAPPSDK_BASE_VERSIONINFO
+        if (!LoadResourceModule(false))
+        {
+            static const std::wstring name{ Microsoft::WindowsAppSDK::Runtime::Packages::Main::PackageFamilyName };
+            return name;
+        }
+#endif
         const uint32_t c_mainPackageFamilyNameResourceId{ 10002 };
         static std::wstring mainPackageFamilyName{ LoadStringWFromResource(c_mainPackageFamilyNameResourceId) };
         return mainPackageFamilyName;
@@ -56,7 +97,11 @@ public:
             static wil::unique_hmodule module{ LoadResourceModule(false) };
             if (!module)
             {
+#ifdef WINDOWSAPPSDK_BASE_VERSIONINFO
+                return &c_embeddedVersionInfo;
+#else
                 return nullptr;
+#endif
             }
 
             auto getVersionInfo{ GetProcAddressByFunctionDeclaration(module.get(), WindowsAppRuntime_GetVersionInfo) };

@@ -4,7 +4,7 @@
 EXPORTS
     DetourFinishHelperProcess                               @1 NONAME
     DllCanUnloadNow = WINRT_CanUnloadNow                    PRIVATE
-    DllGetActivationFactory = WINRT_GetActivationFactory    PRIVATE
+    DllGetActivationFactory = BaseGetActivationFactory      PRIVATE
     DllGetClassObject                                       PRIVATE
 
     MddAddPackageDependency

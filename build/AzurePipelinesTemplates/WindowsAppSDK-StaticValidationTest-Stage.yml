@@ -47,18 +47,18 @@ stages:
       inputs:
         targetType: 'inline'
         script: |
-          $files = Get-ChildItem "$(Build.SourcesDirectory)\localpackages" -Filter "*Microsoft.WindowsAppSDK.Foundation.TransportPackage*.nupkg"
+          $files = @(Get-ChildItem "$(Build.SourcesDirectory)\localpackages" -Filter "Microsoft.WindowsAppSDK.Foundation.*.nupkg")
           Write-Host $files.Count
           if ($files.Count -eq 1)
           {
               Write-Host "file:" $files.FullName
-              $version = (($files.FullName -Split "Microsoft.WindowsAppSDK.Foundation.TransportPackage.")[1] -Split ".nupkg")[0]
+              $version = $files[0].BaseName.Substring('Microsoft.WindowsAppSDK.Foundation.'.Length)
               Write-Host "|$version|"
               Write-Host "##vso[task.setvariable variable=FoundationVersion]$version"
           }
           else
           {
-              Write-Host "Error: Found more than one Foundation TransportPackage Found"
+              Write-Host "Error: Expected exactly one Foundation component package"
               Write-Host "Please make sure only one package is present"
               Write-Host "##vso[task.complete result=Failed;]DONE"
           }
@@ -98,7 +98,7 @@ stages:
           $KitsRoot10 = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots" -Name KitsRoot10).KitsRoot10
           $WindowsSdkBinDir = Join-Path $KitsRoot10 "bin\10.0.26100.0\x86"
 
-          $path = "$(Build.SourcesDirectory)\Packages\Microsoft.WindowsAppSDK.Foundation.TransportPackage\$(FoundationVersion)"
+          $path = "$(Build.SourcesDirectory)\Packages\Microsoft.WindowsAppSDK.Foundation\$(FoundationVersion)"
           $buildtype = '$(channel)'
           $log = "$(Build.ArtifactStagingDirectory)\PackageInspectionResults.txt"
           $checksigning = ""
