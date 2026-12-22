@@ -73,17 +73,13 @@
   </ItemGroup>
 
   <!--
-    Debug-only: reference Microsoft.UI.Reactor.Devtools and turn on the
-    Reactor.DevtoolsSupport switch. Together they make the Reactor devtools
-    available without turning them on: to get the in-app dev menu, launch with
-    the devtools "app" subcommand and render DevtoolsMenu(...) in your UI.
-    Release / Publish builds drop the package and the host-config switch so the
-    trim / AOT analyzers stay happy. To enable devtools in Release too, move
-    these into the unconditioned ItemGroup above.
+    Debug-only: reference the deprecated Microsoft.UI.Reactor.Devtools package,
+    which the VS Code and Visual Studio live previews still use. To inspect the
+    running app, run `winapp run .` (winapp 0.9.0 or later), which starts the
+    WinUI DevTools by default. Release / Publish builds drop the package.
   -->
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
     <PackageReference Include="Microsoft.UI.Reactor.Devtools" Version="$ReactorVersion$" />
-    <RuntimeHostConfigurationOption Include="Reactor.DevtoolsSupport" Value="true" Trim="true" />
   </ItemGroup>
 
 <!--#if (!unpackaged) -->
