@@ -3,6 +3,7 @@
 
 #include "pch.h"
 
+#include <WindowsAppRuntimeInsights.h>
 #include <Microsoft.Utf8.h>
 
 #include "WindowsAppRuntime.VersionInfo.h"
@@ -87,18 +88,24 @@ private:
 
     static wil::unique_hmodule LoadResourceModule(bool required)
     {
-        const PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
-        wil::unique_hmodule resourceDllHandle(::LoadLibraryW(c_resourceDllName));
-        if (!resourceDllHandle)
+        try
         {
-            const auto lastError{ ::GetLastError() };
-            if (!required && (lastError == ERROR_MOD_NOT_FOUND))
+            auto resourceDllHandle{ ::Microsoft::WindowsAppRuntime::Insights::details::LoadResourceModule() };
+            if (!resourceDllHandle && required)
+            {
+                const auto lastError{ ::GetLastError() };
+                THROW_HR_MSG(HRESULT_FROM_WIN32(lastError), "Unable to load resource dll");
+            }
+            return resourceDllHandle;
+        }
+        catch (...)
+        {
+            if (!required)
             {
                 return {};
             }
-            THROW_HR_MSG(HRESULT_FROM_WIN32(lastError), "Unable to load resource dll. %ls", c_resourceDllName);
+            throw;
         }
-        return resourceDllHandle;
     }
 };
 }
