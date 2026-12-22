@@ -5,7 +5,7 @@
 
 namespace Microsoft.Windows.Storage
 {
-    [contractversion(2)]
+    [contractversion(3)]
     apicontract ApplicationDataContract{};
 
     /// Specifies the type of data store.
@@ -90,6 +90,30 @@ namespace Microsoft.Windows.Storage
         /// @warning The returned instance of ApplicationData does not support LocalCache, PublisherCache or SharedLocal features.
         [contract(ApplicationDataContract, 2)]
         static ApplicationData GetForUnpackaged(String publisher, String product);
+
+        /// Get an instance for the current user using the process's unpackaged context.
+        /// @note If no context is set, reads the context from resources in the process executable
+        ///       and sets it for the rest of the process lifetime.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        [method_name("GetDefaultForUnpackaged")]
+        static ApplicationData GetForUnpackaged();
+
+        /// Set the process's unpackaged context from resources in the process executable.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        static void SetContextForUnpackaged();
+
+        /// Set the process's unpackaged publisher and product. Repeating the same values succeeds.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        [method_name("SetContextForUnpackagedWithPublisherAndProduct")]
+        static void SetContextForUnpackaged(String publisher, String product);
+
+        /// Get the process's unpackaged publisher, or an empty string if no context has been set.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        static String PublisherContextForUnpackaged { get; };
+
+        /// Get the process's unpackaged product, or an empty string if no context has been set.
+        [contract(ApplicationDataContract, 3), feature(Feature_ApplicationDataUnpackagedContext)]
+        static String ProductContextForUnpackaged { get; };
 
         /// Return true if the package family supports the machine data store.
         Boolean IsMachinePathSupported { get; };
