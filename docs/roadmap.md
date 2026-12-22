@@ -13,6 +13,7 @@ As your app uses more Windows App SDK functionality it'll be ready for additiona
 
 ## Road to the next release
 
-Our next WinAppSDK release will be version 1.7, expected to arrive around 25H1. In this release, the main goals are to focus on quality, performance, and a smoother overall user and developer experience.
+Windows App SDK is currently in the 2.x release series (latest stable release: `v2.7.2`). For upcoming release plans, announcements, and community discussions, please visit:
 
-For more info, please visit [WinAppSDK 1.7 Plans](https://github.com/microsoft/WindowsAppSDK/discussions/4710).
+* [Windows App SDK Releases](https://github.com/microsoft/WindowsAppSDK/releases)
+* [Windows App SDK Discussions](https://github.com/microsoft/WindowsAppSDK/discussions)
