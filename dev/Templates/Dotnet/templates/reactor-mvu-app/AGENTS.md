@@ -61,6 +61,12 @@ Prefer these over hand-rolled scripts for packaging, signing, and UI verificatio
    winapp perf analyze <empty-folder>
    ```
 
+Launching and driving the app can take focus from the user. If they want to keep
+working undisturbed, add `--on sandbox` to the `run`, `ui`, and `devtools`
+commands above to use Windows Sandbox. Also add `--devtools on` to `run`, and
+`-a <app>` to each `devtools` command. Profiling isn't supported there. If
+Windows Sandbox isn't set up, tell the user rather than enabling it yourself.
+
 The user can leave comments on elements from the DevTools toolbar in the app.
 When asked to address them, read them with `winapp devtools comments list`.
 
