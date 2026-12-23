@@ -51,7 +51,7 @@ Prefer these over hand-rolled scripts for packaging, signing, and UI verificatio
 5. If the app is slow, measure before changing code:
 
    ```powershell
-   winapp run --profile <empty-folder> --detach   # prints a capture ID
+   winapp run --profile <empty-folder> --profile-duration-sec 300 --detach   # prints a capture ID
    # use the app, then:
    winapp perf stop <capture-id>
    winapp perf analyze <empty-folder>
