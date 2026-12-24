@@ -62,5 +62,6 @@ class UnpackagedTests : BaseTestSuite
     TEST_METHOD(VerifyUnregisterAndUnregisterAll);
     TEST_METHOD(VerifyForegroundHandlerSucceeds);
     TEST_METHOD(VerifyForegroundHandlerFails);
+    TEST_METHOD(VerifyComUninitializeWithoutUnregister);
 };
 

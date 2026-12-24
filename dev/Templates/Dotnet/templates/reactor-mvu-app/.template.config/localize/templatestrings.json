@@ -5,7 +5,7 @@
   "symbols/dotnetVersion/description": "Base target framework moniker (TFM). Microsoft.UI.Reactor requires .NET 10 or later.",
   "symbols/dotnetVersion/choices/net10.0/description": "Target .NET 10",
   "symbols/dotnetVersion/choices/net11.0/description": "Target .NET 11",
-  "symbols/reactorVersion/description": "Microsoft.UI.Reactor (and Microsoft.UI.Reactor.Devtools) NuGet version to reference.",
+  "symbols/reactorVersion/description": "Microsoft.UI.Reactor (and Microsoft.UI.Reactor.Devtools) NuGet version to reference. Use *-* for the latest prerelease.",
   "symbols/windowsSdkBuildToolsVersion/description": "Microsoft.Windows.SDK.BuildTools NuGet version. Use * for the latest stable.",
   "symbols/windowsSdkBuildToolsWinAppVersion/description": "Microsoft.Windows.SDK.BuildTools.WinApp NuGet version. Use * for the latest stable.",
   "symbols/skipRestore/description": "If specified, skips the automatic restore of the project on create.",

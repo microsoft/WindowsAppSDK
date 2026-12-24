@@ -5,6 +5,10 @@ parameters:
 - name: "SignOutput"
   type: boolean
   default: false
+# Opt in only when signing and package producers use the matching test identity.
+- name: UseTestSigning
+  type: boolean
+  default: false
 - name: runApiScan
   type: boolean
   default: true
@@ -67,28 +71,17 @@ steps:
     flattenFolders: false
     overWrite: true
 
-- task: WinUndockNativeCompiler@1
-  displayName: 'Setup native compiler version override'
-  condition: and(succeeded(), ne(variables['buildPlatform'], 'arm64ec'))
-  inputs:
-    microsoftDropReadPat: $(System.AccessToken)
-    compilerPackageName: $(localCompilerOverridePackageName)
-    compilerPackageVersion: $(localCompilerOverridePackageVersion)
-    slnDirectory: $(Build.SourcesDirectory)
-    includeUCRT: true
-    ucrtFeedPat: $(System.AccessToken)
-    platform: $(buildPlatform)
+- template: WindowsAppSDK-SetupLkgCompiler-Steps.yml
+  parameters:
+    IsMonobuild: ${{ parameters.IsMonobuild }}
 
-- task: WinUndockNativeCompiler@1
-  displayName: 'Setup native compiler version override (arm64ec, no UCRT)'
-  condition: and(succeeded(), eq(variables['buildPlatform'], 'arm64ec'))
-  inputs:
-    microsoftDropReadPat: $(System.AccessToken)
-    compilerPackageName: $(localCompilerOverridePackageName)
-    compilerPackageVersion: $(localCompilerOverridePackageVersion)
-    slnDirectory: $(Build.SourcesDirectory)
-    includeUCRT: false
-    platform: $(buildPlatform)
+- ${{ if and(parameters.UseTestSigning, not(parameters.IsOfficial), parameters.SignOutput) }}:
+  - powershell: |
+      $testPublisher = 'CN=Code Sign Test (DO NOT TRUST), O=Microsoft Corporation, L=Redmond, S=Washington, C=US'
+      Write-Host '##vso[task.setvariable variable=WindowsAppSDKRuntimePublisherId]125rzkzqaqjwj'
+      Write-Host "##vso[task.setvariable variable=WindowsAppSDKRuntimePublisher]$testPublisher"
+      & '$(Build.SourcesDirectory)\build\scripts\New-RuntimeTestCertificate.ps1' -Subject $testPublisher
+    displayName: 'Select test runtime publisher identity'
 
 - task: PowerShell@2
   name: BuildFoundation

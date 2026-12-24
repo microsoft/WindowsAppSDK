@@ -577,10 +577,10 @@ function Test-PackagingOptions {
             $profileArgs = @($launchSettings.profiles.PSObject.Properties |
                 ForEach-Object { $_.Value.PSObject.Properties['commandLineArgs'] } | Where-Object { $_ } | ForEach-Object { $_.Value })
 
-            # A bare '--devtools' starts Reactor's MCP-server session; the dev menu needs '--devtools app'.
-            if ($profileArgs -contains '--devtools' -or
-                ($unpackaged -and $TemplateShortName -like 'reactor*' -and $profileArgs -notcontains '--devtools app')) {
-                throw "Reactor devtools launch profile must pass '--devtools app' in '$TemplateShortName' ($packaging)."
+            # Reactor's in-app devtools were removed in favor of the WinUI DevTools ('winapp run'),
+            # so no launch profile should pass '--devtools' anymore.
+            if (@($profileArgs | Where-Object { $_ -match '(^|\s)--devtools(\s|$)' }).Count -gt 0) {
+                throw "Launch profile must not pass '--devtools' in '$TemplateShortName' ($packaging)."
             }
 
             # Packaged projects list the MsixPackage profile first, as the Visual Studio F5 default, and keep a

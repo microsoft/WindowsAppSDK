@@ -20,6 +20,10 @@ parameters:
 - name: "codeSignPattern"
   type: string
   default: ""
+# Optional minimatch pattern for signing embedded NuGet packages before repacking.
+- name: "nugetSignPattern"
+  type: string
+  default: ""
 - name: "packageType"
   type: string
   values:
@@ -49,6 +53,30 @@ steps:
         Pattern: ${{parameters.codeSignPattern}}
         UseMinimatch: true
         KeyCode: 'CP-230012'
+
+  - ${{ if and(eq(parameters.packageType, 'vsix'), ne(parameters.nugetSignPattern, '')) }}:
+    - task: PowerShell@2
+      displayName: 'Check for embedded NuGet packages'
+      inputs:
+        targetType: inline
+        script: |
+          Set-StrictMode -Version 2.0
+          $ErrorActionPreference = 'Stop'
+          $packages = @(Get-ChildItem -LiteralPath '$(Agent.TempDirectory)/${{package}}' -Recurse -File -Filter '*.nupkg')
+          Write-Host "Found $($packages.Count) embedded NuGet package(s). NuGet signing runs only when packages are present."
+          Write-Host "##vso[task.setvariable variable=SignPackageContentsHasEmbeddedNuGet]$($packages.Count -gt 0)"
+
+    - template: WindowsAppSDK-EsrpCodeSigning-Wrapper.yml
+      parameters:
+        IsOfficial: ${{ parameters.IsOfficial }}
+        IsMonobuild: ${{ parameters.IsMonobuild }}
+        InnerParams:
+          DisplayName: 'CodeSign embedded NuGet packages'
+          Condition: "and(succeeded(), eq(variables['SignPackageContentsHasEmbeddedNuGet'], 'True'))"
+          FolderPath: '$(Agent.TempDirectory)/${{package}}'
+          Pattern: ${{parameters.nugetSignPattern}}
+          UseMinimatch: true
+          KeyCode: 'CP-401405'
 
   - task: ArchiveFiles@2
     displayName: Repack signed package contents
