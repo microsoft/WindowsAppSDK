@@ -68,8 +68,12 @@ Reactor apps are packaged (single-project MSIX) by default and reference the
 [`Microsoft.UI.Reactor`](https://www.nuget.org/packages/Microsoft.UI.Reactor)
 preview NuGet package. They require .NET 10 or later. Like the WinUI templates,
 they reference `Microsoft.Windows.SDK.BuildTools.WinApp` so `dotnet run` launches
-the app with full MSIX package identity. Pin a specific Reactor package version
-at scaffold time with `--reactor-version`. `reactor-singlefile` is the one
+the app with full MSIX package identity. By default the generated project
+references Reactor with the floating version `*-*`, so each restore picks up the
+latest `Microsoft.UI.Reactor` (and `Microsoft.UI.Reactor.Devtools`) prerelease
+and a new Reactor release doesn't need a new template pack. To pin a specific
+version instead, pass `--reactor-version` at scaffold time or edit the
+`PackageReference` versions afterwards. `reactor-singlefile` is the one
 exception to the project layout: see
 [Quickstart a single-file Reactor app](#quickstart-a-single-file-reactor-app).
 
@@ -129,11 +133,10 @@ learn the component model, hooks, and layout system. Swap `reactor` for
 `reactor-mvu`, `reactor-navview`, or `reactor-tabview` to start from a richer
 shell.
 
-Debug builds of these projects reference `Microsoft.UI.Reactor.Devtools`, but
-devtools stay off until you launch with `--devtools app`, for example
-`dotnet run -- --devtools app`. Render `DevtoolsMenu(...)` in your UI to show
-the in-app dev menu. A bare `--devtools` starts the heavier devtools session,
-which also hosts an MCP server.
+Debug builds of these projects reference the deprecated
+`Microsoft.UI.Reactor.Devtools` package, which the VS Code and Visual Studio
+live previews use. To inspect and drive the running app, use the WinUI
+DevTools: `winapp run . --devtools on` (winapp 0.9.0 or later).
 
 ### Quickstart a single-file Reactor app
 
@@ -233,8 +236,7 @@ and `Microsoft.Windows.SDK.BuildTools.WinApp`. Packaged projects get a
 `(Package)` launch profile, the Visual Studio F5 default, and an `(Unpackaged)`
 profile for `dotnet run`, which can't apply MSIX profiles;
 `Microsoft.Windows.SDK.BuildTools.WinApp` still launches the app with package
-identity. Unpackaged projects get only the unpackaged profiles: `(Unpackaged)`,
-plus `(Unpackaged, Devtools)` for Reactor, which passes `--devtools app`. The
+identity. Unpackaged projects get only the `(Unpackaged)` profile. The
 publisher fields are enabled only for packaged projects.
 Packaging and the two publisher fields are the last three options in Visual
 Studio.

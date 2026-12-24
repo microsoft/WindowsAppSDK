@@ -259,6 +259,8 @@ steps:
       # Only sign binaries we produce
       codeSignPattern: |
         **/WindowsAppSDK.*.Extension.*.dll
+      nugetSignPattern: |
+        **/Microsoft.WindowsAppSDK.*.nupkg
         
 - ${{ if eq(parameters.PublishSymbols, true) }}:
   - template: WindowsAppSDK-PublishSymbol-Wrapper.yml

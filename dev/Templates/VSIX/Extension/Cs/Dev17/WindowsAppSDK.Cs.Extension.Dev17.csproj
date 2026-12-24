@@ -108,7 +108,8 @@
       <FileWrites Include="$(_TemplatesPkgdef)" />
       <VSIXSourceItem Include="@(_TemplatePackage)" VSIXSubPath="ProjectTemplates" />
       <VSIXSourceItem Include="$(_TemplatesPkgdef)" />
-      <VSIXSourceItem Include="@(_ZipItemOutDir)" VSIXSubPath="ItemTemplates" />
+      <VSIXSourceItem Include="@(_ZipItemOutDir)"
+                      VSIXSubPath="ItemTemplates\%(_ZipItemOutDir.Language)\%(_ZipItemOutDir.OutputSubPath)\%(_ZipItemOutDir.Culture)" />
     </ItemGroup>
   </Target>
 

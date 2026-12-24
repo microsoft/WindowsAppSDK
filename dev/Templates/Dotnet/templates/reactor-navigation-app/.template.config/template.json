@@ -55,9 +55,9 @@
     "reactorVersion": {
       "type": "parameter",
       "datatype": "text",
-      "defaultValue": "0.1.0-preview.17",
+      "defaultValue": "*-*",
       "replaces": "$ReactorVersion$",
-      "description": "Microsoft.UI.Reactor (and Microsoft.UI.Reactor.Devtools) NuGet version to reference."
+      "description": "Microsoft.UI.Reactor (and Microsoft.UI.Reactor.Devtools) NuGet version to reference. Use *-* for the latest prerelease."
     },
     "windowsSdkBuildToolsVersion": {
       "type": "parameter",
