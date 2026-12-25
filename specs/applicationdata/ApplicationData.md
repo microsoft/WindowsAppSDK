@@ -322,8 +322,8 @@ void SetContextForUnpackaged()
     std::wstring publisher;
     std::wstring product;
     THROW_WIN32_ERROR_IF(ERROR_RESOURCE_NOT_PRESENT, !GetUnpackagedContextFromResource(publisher, product));
-    THROW_WIN32_ERROR_IF(ERROR_ALREADY_ASSIGNED, publisher != g_unpackagedPublisher);
-    THROW_WIN32_ERROR_IF(ERROR_ALREADY_ASSIGNED, product != g_unpackagedProduct);
+    THROW_WIN32_ERROR_IF(ERROR_ALREADY_ASSIGNED, !g_unpackagedPublisher.empty() && (publisher != g_unpackagedPublisher));
+    THROW_WIN32_ERROR_IF(ERROR_ALREADY_ASSIGNED, !g_unpackagedProduct.empty() && (product != g_unpackagedProduct));
     g_unpackagedPublisher = publisher;
     g_unpackagedProduct = product;
 }
@@ -693,9 +693,9 @@ namespace Microsoft.Windows.Storage
 
         /// Get an instance of ApplicationData for the current unpackaged app for the current user, per the current context.
         /// @see GetForUnpackaged(String, String)
-        /// @see SetForUnpackaged()
-        /// @see SetForUnpackaged(String, String)
-        /// @note This can only succeed if `SetForUnpackaged()` or `SetForUnpackaged(String, String)` has already been successfully called in the process.
+        /// @see SetContextForUnpackaged()
+        /// @see SetContextForUnpackaged(String, String)
+        /// @note This can only succeed if `SetContextForUnpackaged()` or `SetContextForUnpackaged(String, String)` has already been successfully called in the process.
         /// @warning An error occurs if the context is not currently set.
         [contract(ApplicationDataContract, 3)]
         [method_name("GetDefaultForUnpackaged")]
@@ -714,7 +714,7 @@ namespace Microsoft.Windows.Storage
         /// @see PublisherContextForUnpackaged
         /// @see ProductContextForUnpackaged
         /// @see SetContextForUnpackaged(String, String)
-        /// @warning An error occurs if the context is not currently set, is not defined in the executable's resources,
+        /// @warning An error occurs if the context not defined in the executable's resources,
         ///          is set but differs from the executable's resources, or the process has package identity.
         [contract(ApplicationDataContract, 3)]
         static void SetContextForUnpackaged();
