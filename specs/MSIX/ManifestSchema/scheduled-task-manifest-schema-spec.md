@@ -62,14 +62,14 @@ manifest *is* the task definition, and Windows owns the task's lifetime.
 Scenarios enabled end to end include:
 
 * **Logon agent** — a backup agent that starts two minutes after the user signs in (`LogonTrigger`
-  with `Delay` set to `PT2M`). See [Example 1](#example-1).
+  with `Delay` set to `PT2M`). See [Example 1](#311-example-1).
 * **Periodic work gated on device conditions** — an uploader that runs every hour, but only when the
   device is on AC power and a network is available (`CalendarTrigger` with `Repetition`,
-  `DisallowStartIfOnBatteries`, and `RunOnlyIfNetworkAvailable`). See [Example 2](#example-2).
+  `DisallowStartIfOnBatteries`, and `RunOnlyIfNetworkAvailable`). See [Example 2](#312-example-2).
 * **Idle-time work** — an indexer that runs when the device is idle and stops when the user
   returns (`IdleTrigger` plus `IdleSettings/StopOnIdleEnd`).
 * **Calendar-driven maintenance** — recurring maintenance scheduled with
-  `CalendarTrigger/ScheduleByMonthDayOfWeek`. See [Example 3](#example-3).
+  `CalendarTrigger/ScheduleByMonthDayOfWeek`. See [Example 3](#313-example-3).
 
 Each scenario is expressed declaratively, using the vocabulary developers already know from the
 [Task Scheduler 2.0 XML
@@ -84,7 +84,7 @@ leaves nothing behind under `\Microsoft\Windows\MSIX\` in Task Scheduler.
 
 | Question | Answer |
 |----|----|
-| Which components will use the proposed manifest information? | <ul><li>**Manifest schema validation** uses the new XSD and the new category value in `AppxManifestTypes.xsd` wherever `AppxManifest.xml` is validated against the published manifest schemas.</li><li>**The Packaging API** performs [Semantic Validation](#semantic-validation) of the scheduled task declarations.</li><li>**Windows deployment (the MSIX deployment stack)** registers a corresponding task with Task Scheduler (through the existing Task Scheduler 2.0 COM API: `ITaskService`, `ITaskDefinition`, `ITaskFolder::RegisterTaskDefinition`) when the package is registered for a user, and deletes the task (`ITaskFolder::DeleteTask`) when the package is removed.</li><li>**Task Scheduler** owns and runs the registered task. After registration, Task Scheduler's own task store is the authoritative record of the task. The manifest isn't consulted at run time, and Windows doesn't keep a separate copy of the parsed task data.</li></ul> |
+| Which components will use the proposed manifest information? | <ul><li>**Manifest schema validation** uses the new XSD and the new category value in `AppxManifestTypes.xsd` wherever `AppxManifest.xml` is validated against the published manifest schemas.</li><li>**The Packaging API** performs [Semantic Validation](#43-semantic-validation) of the scheduled task declarations.</li><li>**Windows deployment (the MSIX deployment stack)** registers a corresponding task with Task Scheduler (through the existing Task Scheduler 2.0 COM API: `ITaskService`, `ITaskDefinition`, `ITaskFolder::RegisterTaskDefinition`) when the package is registered for a user, and deletes the task (`ITaskFolder::DeleteTask`) when the package is removed.</li><li>**Task Scheduler** owns and runs the registered task. After registration, Task Scheduler's own task store is the authoritative record of the task. The manifest isn't consulted at run time, and Windows doesn't keep a separate copy of the parsed task data.</li></ul> |
 | On which platform(s) will this feature be supported? | Starting with OS version `10.0.26100.0`, the extension supports `Windows.Desktop` (including Windows IoT Enterprise) and Windows Server wherever MSIX deployment is supported. Windows uses Task Scheduler 2.0 to register and run the tasks. |
 | Is this feature associated with a new API? | No. The feature is a new manifest extension that consumes the existing, public [Task Scheduler 2.0](https://learn.microsoft.com/windows/win32/taskschd/task-scheduler-start-page) COM API (`ITaskService`, `ITaskDefinition`, `ITaskFolder::RegisterTaskDefinition`, `ITaskFolder::DeleteTask`). No new WinRT or Win32 API is introduced. |
 
@@ -112,11 +112,11 @@ existing runtime and trust values and preserves existing package-type and capabi
   * `RuntimeBehavior` (required): `packagedClassicApp` (Centennial) or `win32App`
     (Win32 a la carte). UWP apps (`windowsApp`) aren't supported.
   * `TrustLevel` (optional): `appContainer` (default) or `mediumIL`. The supported
-    [runtime and trust combinations](#supported-runtime-and-trust-combinations) are subject to
+    [runtime and trust combinations](#3253-supported-runtime-and-trust-combinations) are subject to
     existing package capability rules.
     For each of `RuntimeBehavior` and `TrustLevel` independently, Windows uses the `uap18`
     attribute if present, otherwise the `uap10` attribute.
-  * All other [extension activation attributes](#extension-activation-attributes) retain their
+  * All other [extension activation attributes](#325-extension-activation-attributes) retain their
     existing namespaces, including `uap10:HostId`, `uap10:Parameters`, `uap11:Parameters`, and
     `uap11:CurrentDirectoryPath`. Neither `EntryPoint` nor `StartPage` is allowed in any
     namespace. The extension inherits nothing from an `<Application>`.
@@ -143,7 +143,7 @@ existing runtime and trust values and preserves existing package-type and capabi
   `DisallowStartIfOnBatteries`, `StopIfGoingOnBatteries`, `StartWhenAvailable`,
   `RunOnlyIfNetworkAvailable`, `WakeToRun`, `Enabled`, `Hidden`,
   `IdleSettings` (`StopOnIdleEnd` and `RestartOnIdle`), `NetworkSettings` (`Name` and `Id`),
-  `ExecutionTimeLimit`, `Priority` (`2` to `10` or a [named priority](#priority-values)),
+  `ExecutionTimeLimit`, `Priority` (`2` to `10` or a [named priority](#32161-priority-values)),
   `RunOnlyIfIdle`, `UseUnifiedSchedulingEngine`, `DisallowStartOnRemoteAppSession`,
   `MaintenanceSettings` (`Period`, `Deadline`, and `Exclusive`), and `Volatile`.
 
@@ -151,14 +151,14 @@ Inside `<scheduled-task:ScheduledTask>`, element names, nesting, and value forma
 `xs:dateTime`) mirror the Task Scheduler 2.0 task XML, except that every element is in the `scheduled-task`
 namespace. Developers who know Task Scheduler XML can therefore reuse their existing
 `<RegistrationInfo>`, `<Triggers>`, and `<Settings>` content, within the restrictions described in
-[Details](#details). Child elements may appear in any order; XML attribute order is immaterial.
-Every value is limited to what Task Scheduler itself accepts; see [Value Validation](#value-validation).
+[Details](#32-details). Child elements may appear in any order; XML attribute order is immaterial.
+Every value is limited to what Task Scheduler itself accepts; see [Value Validation](#42-value-validation).
 
 **How Windows uses the information.**
 
 1. **Manifest validation.** The XSD enforces the structure, value formats, and ranges described in
-   [Details](#details) and [Value Validation](#value-validation). The Packaging API checks the
-   rules the XSD can't express during [Semantic Validation](#semantic-validation).
+   [Details](#32-details) and [Value Validation](#42-value-validation). The Packaging API checks the
+   rules the XSD can't express during [Semantic Validation](#43-semantic-validation).
 2. **Registration.** Staging a package on the device has no effect on scheduled tasks. When the
    package is registered for a user, Windows deployment creates each missing task and updates
    each existing task to match the manifest. The task definition includes the action that
@@ -398,7 +398,7 @@ Each item added to the manifest is described below. Elements inside `<scheduled-
 names, nesting, and value formats of the [Task Scheduler
 schema](https://learn.microsoft.com/windows/win32/taskschd/task-scheduler-schema-elements); the Task
 Scheduler type that each item mirrors is linked from its table. "Open issue N" refers to the
-numbered list in [OPENISSUES](#openissues).
+numbered list in [OPENISSUES](#5-openissues).
 
 ### 3.2.1. `scheduled-task` namespace
 
@@ -410,9 +410,9 @@ numbered list in [OPENISSUES](#openissues).
 | Is it required or optional? | Optional. It's needed only by packages that declare a `windows.scheduledTask` extension. |
 | Can it be specified multiple times? | It's declared once per manifest, like every other manifest namespace. |
 | Are there restrictions on its value? | The namespace URI must match exactly. Listing `scheduled-task` in `IgnorableNamespaces` lets Windows ignore the extension if it doesn't recognize the namespace. It doesn't override `MinVersion`: Example 1 requires at least `10.0.26100.0`. |
-| Does this item require or exclude other parts of the manifest? | Use the foundation namespace and at least one of `uap10` or `uap18` for the required `RuntimeBehavior`. Other namespaces depend on the [extension activation attributes](#extension-activation-attributes) used. |
+| Does this item require or exclude other parts of the manifest? | Use the foundation namespace and at least one of `uap10` or `uap18` for the required `RuntimeBehavior`. Other namespaces depend on the [extension activation attributes](#325-extension-activation-attributes) used. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. The namespace doesn't reference payload files. |
-| Any other validations or restrictions? | The XSD validates the elements and attributes in this namespace. The Packaging API enforces the additional rules described in [Semantic Validation](#semantic-validation). |
+| Any other validations or restrictions? | The XSD validates the elements and attributes in this namespace. The Packaging API enforces the additional rules described in [Semantic Validation](#43-semantic-validation). |
 | How likely do you expect additional changes for this item in the future? | Low. The standard manifest [extensibility and versioning rules](#extensibility) apply. |
 
 ### 3.2.2. `windows.scheduledTask` extension category
@@ -440,7 +440,7 @@ numbered list in [OPENISSUES](#openissues).
 | Is it required or optional? | Optional. If it's absent, no scheduled task is registered for the package. |
 | Can it be specified multiple times? | Yes. A `<Package>` can contain multiple `<scheduled-task:Extension>` elements, and each declares one task. The `scheduled-task:Name` value must be unique across all `<scheduled-task:Extension>` elements in the package. |
 | Are there restrictions on its value? | <ul><li>`Category` must be `windows.scheduledTask`.</li><li>`scheduled-task:Name`, `Executable`, and `RuntimeBehavior` (`uap18` or `uap10`) are required. Neither `EntryPoint` nor `StartPage` is allowed.</li><li>It must contain exactly one `<scheduled-task:ScheduledTask>` child.</li></ul> |
-| Does this item require or exclude other parts of the manifest? | An effective `TrustLevel` of `mediumIL` requires the `runFullTrust` restricted capability under existing [package capability rules](#semantic-validation). |
+| Does this item require or exclude other parts of the manifest? | An effective `TrustLevel` of `mediumIL` requires the `runFullTrust` restricted capability under existing [package capability rules](#43-semantic-validation). |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | No new requirement. The extension adds no payload file references other than the `Executable` it launches, which is an ordinary package executable and follows existing packaging rules. The manifest data is consumed by Windows deployment at registration time. No new exempt-list entries are needed. |
 | Any other validations or restrictions? | <ul><li>Each extension becomes one task per user at `\Microsoft\Windows\MSIX\<UserSID>\<PackageFamilyName>\<scheduled-task:Name>`, running as the user the package is registered for.</li><li>Only Main, Optional, and Framework packages can declare this extension. A Bundle is a distribution container; each package inside it follows these rules.</li></ul> |
 | How likely do you expect additional changes for this item in the future? | Low. |
@@ -453,11 +453,11 @@ numbered list in [OPENISSUES](#openissues).
 | Name of the item | `scheduled-task:Name` |
 | Parent element | `<scheduled-task:Extension>` |
 | Is it required or optional? | Required. |
-| Can it be specified multiple times? | Once per `<scheduled-task:Extension>`. The Packaging API compares task names case-insensitively across the entire package. For example, `Backup` and `backup` are duplicates. See [Semantic Validation](#semantic-validation). |
+| Can it be specified multiple times? | Once per `<scheduled-task:Extension>`. The Packaging API compares task names case-insensitively across the entire package. For example, `Backup` and `backup` are duplicates. See [Semantic Validation](#43-semantic-validation). |
 | Are there restrictions on its value? | <ul><li>The name must be 1 to 64 characters long.</li><li>It must match `[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?`: ASCII letters and digits, with `.`, `_`, and `-` allowed only between them.</li><li>It's used directly as the Task Scheduler task name (the last segment of the task path), so it must be a filesystem-safe identifier.</li></ul> |
 | Does this item require or exclude other parts of the manifest? | No. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
-| Any other validations or restrictions? | The task is registered at `\Microsoft\Windows\MSIX\<UserSID>\<PackageFamilyName>\<scheduled-task:Name>`, so the value only needs to be unique within the package; Windows adds the user and package family segments. The name identifies the task across package updates; changing it deletes the old task and registers a new one. See the Update step in [Schema](#schema). |
+| Any other validations or restrictions? | The task is registered at `\Microsoft\Windows\MSIX\<UserSID>\<PackageFamilyName>\<scheduled-task:Name>`, so the value only needs to be unique within the package; Windows adds the user and package family segments. The name identifies the task across package updates; changing it deletes the old task and registers a new one. See the Update step in [Schema](#3-schema). |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
 ### 3.2.5. Extension activation attributes
@@ -501,10 +501,10 @@ or determine the task's name in Task Scheduler.
 | Parent element | `<scheduled-task:Extension>` |
 | Is it required or optional? | `RuntimeBehavior` is required in at least one namespace. `TrustLevel` is optional and defaults to `appContainer` if omitted from both namespaces. |
 | Can it be specified multiple times? | Each attribute may appear once in each namespace on the same extension. For each attribute independently, `uap18` takes precedence over `uap10`. |
-| Are there restrictions on its value? | Only the [runtime and trust combinations](#supported-runtime-and-trust-combinations) below are supported. `windowsApp` (UWP) is rejected. |
-| Does this item require or exclude other parts of the manifest? | `mediumIL` requires `runFullTrust`. For an Optional package, its Main package must declare the capability. `appContainer` doesn't require it. See [Semantic Validation](#semantic-validation). |
+| Are there restrictions on its value? | Only the [runtime and trust combinations](#3253-supported-runtime-and-trust-combinations) below are supported. `windowsApp` (UWP) is rejected. |
+| Does this item require or exclude other parts of the manifest? | `mediumIL` requires `runFullTrust`. For an Optional package, its Main package must declare the capability. `appContainer` doesn't require it. See [Semantic Validation](#43-semantic-validation). |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
-| Any other validations or restrictions? | The Packaging API checks the effective runtime and trust level during [Semantic Validation](#semantic-validation). For example, `uap18:TrustLevel="appContainer"` overrides `uap10:TrustLevel="mediumIL"` without overriding `uap10:RuntimeBehavior`. |
+| Any other validations or restrictions? | The Packaging API checks the effective runtime and trust level during [Semantic Validation](#43-semantic-validation). For example, `uap18:TrustLevel="appContainer"` overrides `uap10:TrustLevel="mediumIL"` without overriding `uap10:RuntimeBehavior`. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
 #### 3.2.5.3. Supported runtime and trust combinations
@@ -546,7 +546,7 @@ not `packagedClassApp`. This extension doesn't introduce a new spelling.
 | Are there restrictions on its value? | Only `Description` and `Documentation` are accepted. Both are optional strings. |
 | Does this item require or exclude other parts of the manifest? | No. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
-| Any other validations or restrictions? | The manifest can't specify `URI`. Task Scheduler sets it to the path Windows deployment supplies at registration. See [System-managed registration metadata](#system-managed-registration-metadata) for the values Windows deployment supplies. |
+| Any other validations or restrictions? | The manifest can't specify `URI`. Task Scheduler sets it to the path Windows deployment supplies at registration. See [System-managed registration metadata](#3271-system-managed-registration-metadata) for the values Windows deployment supplies. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
 #### 3.2.7.1. System-managed registration metadata
@@ -573,7 +573,7 @@ Windows deployment writes `Contoso Ltd.` to `Author`, not the resource reference
 | Parent element | `<scheduled-task:ScheduledTask>` |
 | Is it required or optional? | Optional. If it's omitted or empty, the task has no triggers and runs only when started on demand (subject to `Settings/AllowStartOnDemand`). |
 | Can it be specified multiple times? | `<scheduled-task:Triggers>` itself at most once. It can contain **up to 48** trigger elements (the documented Task Scheduler limit), in any order and any combination. Trigger values don't need to be unique. |
-| Are there restrictions on its value? | Only the six trigger elements described below are accepted: `BootTrigger`, `LogonTrigger`, `TimeTrigger`, `IdleTrigger`, `SessionStateChangeTrigger`, and `CalendarTrigger`. `EventTrigger` and `RegistrationTrigger` aren't supported; see [Scheduled Task Features Not Supported](#scheduled-task-features-not-supported). |
+| Are there restrictions on its value? | Only the six trigger elements described below are accepted: `BootTrigger`, `LogonTrigger`, `TimeTrigger`, `IdleTrigger`, `SessionStateChangeTrigger`, and `CalendarTrigger`. `EventTrigger` and `RegistrationTrigger` aren't supported; see [Scheduled Task Features Not Supported](#41-scheduled-task-features-not-supported). |
 | Does this item require or exclude other parts of the manifest? | No. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
 | Any other validations or restrictions? | The standard manifest [extensibility rules](#extensibility) apply. |
@@ -592,10 +592,10 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Parent element | Each of the six trigger elements. |
 | Is it required or optional? | All optional, except that `TimeTrigger` and `CalendarTrigger` require `StartBoundary`. When an element is omitted, Windows deployment doesn't set it, so Task Scheduler's own default applies (for example, `Enabled` defaults to `true`). |
 | Can it be specified multiple times? | Each element at most once per trigger. The common and trigger-specific child elements may appear in any order. |
-| Are there restrictions on its value? | <ul><li>`Enabled`: `xs:boolean`.</li><li>`StartBoundary` and `EndBoundary`: `xs:dateTime`.</li><li>`Repetition/Interval`: a [duration](#value-validation) from `PT1M` to `P31D`.</li><li>`Repetition/Duration`: a duration of at least `PT1M`.</li><li>`Repetition/StopAtDurationEnd`: `xs:boolean`.</li><li>`ExecutionTimeLimit`: a duration; `PT0S` means no limit.</li></ul> |
+| Are there restrictions on its value? | <ul><li>`Enabled`: `xs:boolean`.</li><li>`StartBoundary` and `EndBoundary`: `xs:dateTime`.</li><li>`Repetition/Interval`: a [duration](#42-value-validation) from `PT1M` to `P31D`.</li><li>`Repetition/Duration`: a duration of at least `PT1M`.</li><li>`Repetition/StopAtDurationEnd`: `xs:boolean`.</li><li>`ExecutionTimeLimit`: a duration; `PT0S` means no limit.</li></ul> |
 | Does this item require or exclude other parts of the manifest? | `Repetition` requires `Interval`. `Duration` and `StopAtDurationEnd` are optional. `Count` is valid only under `RestartOnFailure`, not under `Repetition`. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
-| Any other validations or restrictions? | The Packaging API checks each trigger independently. If both boundaries are present, `EndBoundary` must be later than `StartBoundary`. If `Repetition/Duration` is present, it must be at least as long as `Repetition/Interval`. See [Semantic Validation](#semantic-validation). |
+| Any other validations or restrictions? | The Packaging API checks each trigger independently. If both boundaries are present, `EndBoundary` must be later than `StartBoundary`. If `Repetition/Duration` is present, it must be at least as long as `Repetition/Interval`. See [Semantic Validation](#43-semantic-validation). |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
 ### 3.2.10. `<scheduled-task:BootTrigger>`
@@ -607,7 +607,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Parent element | `<scheduled-task:Triggers>` |
 | Is it required or optional? | Optional. |
 | Can it be specified multiple times? | Yes, within the 48-trigger limit of `<scheduled-task:Triggers>`. |
-| Are there restrictions on its value? | The common trigger elements, plus an optional `<scheduled-task:Delay>` (a [duration](#value-validation)): the time between system startup and the start of the task. |
+| Are there restrictions on its value? | The common trigger elements, plus an optional `<scheduled-task:Delay>` (a [duration](#42-value-validation)): the time between system startup and the start of the task. |
 | Does this item require or exclude other parts of the manifest? | No. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
 | Any other validations or restrictions? | Windows deployment adds the trigger only if the package is registered for `LocalSystem` (Open issue 3). For every other account, it ignores the trigger and keeps the task's other triggers. If no triggers remain, the task can run only on demand, subject to `Settings/AllowStartOnDemand`. |
@@ -622,7 +622,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Parent element | `<scheduled-task:Triggers>` |
 | Is it required or optional? | Optional. |
 | Can it be specified multiple times? | Yes, within the 48-trigger limit of `<scheduled-task:Triggers>`. |
-| Are there restrictions on its value? | The common trigger elements and an optional `<scheduled-task:Delay>` (a [duration](#value-validation)): the time between the registered user's sign-in and the start of the task. Windows sets the trigger's `UserId` to the user for whom the package is registered; the manifest cannot specify it. |
+| Are there restrictions on its value? | The common trigger elements and an optional `<scheduled-task:Delay>` (a [duration](#42-value-validation)): the time between the registered user's sign-in and the start of the task. Windows sets the trigger's `UserId` to the user for whom the package is registered; the manifest cannot specify it. |
 | Does this item require or exclude other parts of the manifest? | No. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
 | Any other validations or restrictions? | Only the sign-in of the account for which the package is registered can fire this trigger. |
@@ -637,7 +637,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Parent element | `<scheduled-task:Triggers>` |
 | Is it required or optional? | Optional. |
 | Can it be specified multiple times? | Yes, within the 48-trigger limit of `<scheduled-task:Triggers>`. |
-| Are there restrictions on its value? | The common trigger elements, plus an optional `<scheduled-task:RandomDelay>` (a [duration](#value-validation)). |
+| Are there restrictions on its value? | The common trigger elements, plus an optional `<scheduled-task:RandomDelay>` (a [duration](#42-value-validation)). |
 | Does this item require or exclude other parts of the manifest? | `TimeTrigger` **requires** `StartBoundary`, which is the time at which the trigger fires. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
 | Any other validations or restrictions? | None beyond the common trigger elements. |
@@ -667,7 +667,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Parent element | `<scheduled-task:Triggers>` |
 | Is it required or optional? | Optional. |
 | Can it be specified multiple times? | Yes, within the 48-trigger limit of `<scheduled-task:Triggers>`. |
-| Are there restrictions on its value? | <ul><li>The common trigger elements.</li><li>`<scheduled-task:Delay>` (optional): a [duration](#value-validation).</li><li>`<scheduled-task:StateChange>` (**required**): one of `ConsoleConnect`, `ConsoleDisconnect`, `RemoteConnect`, `RemoteDisconnect`, `SessionLock`, or `SessionUnlock`.</li></ul> Windows sets the trigger's `UserId` to the user for whom the package is registered; the manifest cannot specify it. |
+| Are there restrictions on its value? | <ul><li>The common trigger elements.</li><li>`<scheduled-task:Delay>` (optional): a [duration](#42-value-validation).</li><li>`<scheduled-task:StateChange>` (**required**): one of `ConsoleConnect`, `ConsoleDisconnect`, `RemoteConnect`, `RemoteDisconnect`, `SessionLock`, or `SessionUnlock`.</li></ul> Windows sets the trigger's `UserId` to the user for whom the package is registered; the manifest cannot specify it. |
 | Does this item require or exclude other parts of the manifest? | No. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
 | Any other validations or restrictions? | Only session-state changes for the account for which the package is registered can fire this trigger. |
@@ -682,18 +682,18 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Parent element | `<scheduled-task:Triggers>` |
 | Is it required or optional? | Optional. |
 | Can it be specified multiple times? | Yes, within the 48-trigger limit of `<scheduled-task:Triggers>`. |
-| Are there restrictions on its value? | <ul><li>The common trigger elements, plus an optional `<scheduled-task:RandomDelay>` (a [duration](#value-validation)).</li><li>**Exactly one** of `ScheduleByDay`, `ScheduleByWeek`, `ScheduleByMonth`, or `ScheduleByMonthDayOfWeek` (an `xs:choice`).</li><li>`DaysOfMonth` holds at most 32 `Day` elements; each is a day of the month (1 to 31) or `Last`.</li><li>`Weeks` holds at most 5 `Week` elements; each is `1` to `4` or `Last`.</li><li>See the reference table below.</li></ul> |
+| Are there restrictions on its value? | <ul><li>The common trigger elements, plus an optional `<scheduled-task:RandomDelay>` (a [duration](#42-value-validation)).</li><li>**Exactly one** of `ScheduleByDay`, `ScheduleByWeek`, `ScheduleByMonth`, or `ScheduleByMonthDayOfWeek` (an `xs:choice`).</li><li>`DaysOfMonth` holds at most 32 `Day` elements; each is a day of the month (1 to 31) or `Last`.</li><li>`Weeks` holds at most 5 `Week` elements; each is `1` to `4` or `Last`.</li><li>See the reference table below.</li></ul> |
 | Does this item require or exclude other parts of the manifest? | <ul><li>`ScheduleByMonthDayOfWeek` requires `DaysOfWeek`.</li><li>`StartBoundary` is required, because it supplies the start date and the time of day for calendar schedules.</li></ul> |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
-| Any other validations or restrictions? | Value formats and ranges are described in [Value Validation](#value-validation). See Examples 2 and 4. |
+| Any other validations or restrictions? | Value formats and ranges are described in [Value Validation](#42-value-validation). See Examples 2 and 3. |
 | How likely do you expect additional changes for this item in the future? | Low. |
 
 `<scheduled-task:CalendarTrigger>` child elements:
 
 | Element | Type / allowed values | Required? |
 |----|----|----|
-| Common trigger elements | See [Common trigger elements](#common-trigger-elements). | `StartBoundary` is **required**; the others are optional |
-| `RandomDelay` | [Duration](#value-validation) | Optional |
+| Common trigger elements | See [Common trigger elements](#329-common-trigger-elements). | `StartBoundary` is **required**; the others are optional |
+| `RandomDelay` | [Duration](#42-value-validation) | Optional |
 | `ScheduleByDay` | Container: a daily schedule | Exactly one `ScheduleBy*` element is required |
 | `ScheduleByDay/DaysInterval` | Integer from 1 to 365 | Optional |
 | `ScheduleByWeek` | Container: a weekly schedule | Exactly one `ScheduleBy*` element is required |
@@ -716,10 +716,10 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Parent element | `<scheduled-task:ScheduledTask>` |
 | Is it required or optional? | Optional. Task Scheduler's defaults apply to all omitted manifest settings. Windows deployment sets `Compatibility` to `TASK_COMPATIBILITY_V2_4` even when `<scheduled-task:Settings>` is absent. |
 | Can it be specified multiple times? | No. At most once, and each child at most once. |
-| Are there restrictions on its value? | <ul><li>`Priority` accepts integers from `2` (highest allowed) to `10` (lowest), or one of the [named priorities](#priority-values).</li><li>`MultipleInstancesPolicy` is one of `Parallel`, `Queue`, `IgnoreNew`, or `StopExisting`.</li><li>Duration values and ranges are described in [Value Validation](#value-validation).</li><li>See the reference table below.</li></ul> |
-| Does this item require or exclude other parts of the manifest? | <ul><li>`RestartOnFailure` requires both `Interval` and `Count`.</li><li>`MaintenanceSettings` requires `Period`. If `Deadline` is specified, the Packaging API checks that it is longer than `Period`.</li><li>`IdleSettings` applies to `IdleTrigger` and to `RunOnlyIfIdle`.</li></ul>See [Semantic Validation](#semantic-validation) for details of the Packaging API checks. |
+| Are there restrictions on its value? | <ul><li>`Priority` accepts integers from `2` (highest allowed) to `10` (lowest), or one of the [named priorities](#32161-priority-values).</li><li>`MultipleInstancesPolicy` is one of `Parallel`, `Queue`, `IgnoreNew`, or `StopExisting`.</li><li>Duration values and ranges are described in [Value Validation](#42-value-validation).</li><li>See the reference table below.</li></ul> |
+| Does this item require or exclude other parts of the manifest? | <ul><li>`RestartOnFailure` requires both `Interval` and `Count`.</li><li>`MaintenanceSettings` requires `Period`. If `Deadline` is specified, the Packaging API checks that it is longer than `Period`.</li><li>`IdleSettings` applies to `IdleTrigger` and to `RunOnlyIfIdle`.</li></ul>See [Semantic Validation](#43-semantic-validation) for details of the Packaging API checks. |
 | If this item specifies the path to a payload file in the package, does the file need to remain unencrypted even if the package is encrypted? | Not applicable. |
-| Any other validations or restrictions? | <ul><li>`AllowHardTerminate` is always `true` and cannot be specified in the manifest. See [Scheduled Task Features Not Supported](#scheduled-task-features-not-supported).</li><li>Packaged apps can set `Hidden` to `true` without any additional capability or Microsoft Store policy requirement.</li><li>Whether and how `WakeToRun` is supported is still open (Open issue 1).</li></ul> |
+| Any other validations or restrictions? | <ul><li>`AllowHardTerminate` is always `true` and cannot be specified in the manifest. See [Scheduled Task Features Not Supported](#41-scheduled-task-features-not-supported).</li><li>Packaged apps can set `Hidden` to `true` without any additional capability or Microsoft Store policy requirement.</li><li>Whether and how `WakeToRun` is supported is still open (Open issue 1).</li></ul> |
 | How likely do you expect additional changes for this item in the future? | Low. New settings could be added later. |
 
 `<scheduled-task:Settings>` child elements. The default column shows the documented Task Scheduler default;
@@ -728,7 +728,7 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | Element | Type / allowed values | Required? | Task Scheduler default |
 |----|----|----|----|
 | `AllowStartOnDemand` | `xs:boolean` | Optional | `true` |
-| `RestartOnFailure` | Container: `Interval` (a [duration](#value-validation) from `PT1M` to `P31D`) and `Count` (number of restart attempts, 1 to 65535), both required | Optional | No restart |
+| `RestartOnFailure` | Container: `Interval` (a [duration](#42-value-validation) from `PT1M` to `P31D`) and `Count` (number of restart attempts, 1 to 65535), both required | Optional | No restart |
 | `MultipleInstancesPolicy` | `Parallel`, `Queue`, `IgnoreNew`, or `StopExisting` | Optional | `IgnoreNew` |
 | `DisallowStartIfOnBatteries` | `xs:boolean` | Optional | `true` |
 | `StopIfGoingOnBatteries` | `xs:boolean` | Optional | `true` |
@@ -739,12 +739,12 @@ task expires but remains registered. A trigger without an `EndBoundary` prevents
 | `Hidden` | `xs:boolean` | Optional | `false` |
 | `IdleSettings` | Container: `StopOnIdleEnd` and `RestartOnIdle` (`xs:boolean`); both optional. Task Scheduler's deprecated `Duration` and `WaitTimeout` aren't supported. | Optional | `true`, `false` |
 | `NetworkSettings` | Container: `Name` (string) and `Id` (GUID); both optional | Optional | — |
-| `ExecutionTimeLimit` | [Duration](#value-validation); `PT0S` means no limit | Optional | `PT72H` |
-| `Priority` | Integer `2` to `10` or a [named priority](#priority-values) | Optional | `7` (`default` or `belowNormal`) |
+| `ExecutionTimeLimit` | [Duration](#42-value-validation); `PT0S` means no limit | Optional | `PT72H` |
+| `Priority` | Integer `2` to `10` or a [named priority](#32161-priority-values) | Optional | `7` (`default` or `belowNormal`) |
 | `RunOnlyIfIdle` | `xs:boolean` | Optional | `false` |
 | `UseUnifiedSchedulingEngine` | `xs:boolean` | Optional | `false` |
 | `DisallowStartOnRemoteAppSession` | `xs:boolean` | Optional | `false` |
-| `MaintenanceSettings` | Container: `Period` (a [duration](#value-validation) of at least `P1D`, required); `Deadline` (optional duration of at least `P1D`, greater than `Period`); `Exclusive` (optional `xs:boolean`, default `false`) | Optional | Not a maintenance task |
+| `MaintenanceSettings` | Container: `Period` (a [duration](#42-value-validation) of at least `P1D`, required); `Deadline` (optional duration of at least `P1D`, greater than `Period`); `Exclusive` (optional `xs:boolean`, default `false`) | Optional | Not a maintenance task |
 | `Volatile` | `xs:boolean` | Optional | `false` |
 
 For any `MaintenanceSettings`, `Period` is required. `Deadline` and `Exclusive` are optional.
@@ -774,7 +774,7 @@ Use a number to specify `3`, `4`, `6`, or `8`.
 `<Package>/<Extensions>` in Main, Optional, and Framework packages. A package can declare
 multiple tasks, and task names MUST be unique across the package. `Executable` and
 `RuntimeBehavior` are required. `EntryPoint`, `StartPage`, and UWP apps (`windowsApp`) aren't
-supported. See [Extension activation attributes](#extension-activation-attributes).
+supported. See [Extension activation attributes](#325-extension-activation-attributes).
 
 `<scheduled-task:ScheduledTask>` uses the Task Scheduler 2.0 element names for triggers, settings,
 and supported registration information, as well as its `xs:duration` and `xs:dateTime` formats.
@@ -800,7 +800,7 @@ lets developers configure the following features that the manifest schema does n
    or a `RegistrationInfo/SecurityDescriptor`.
 5. **System-managed registration metadata.** Task Scheduler sets `RegistrationInfo/URI` to the
    task path supplied by Windows deployment. Windows deployment sets
-   [`Author`, `Date`, `Source`, and `Version`](#system-managed-registration-metadata). The manifest
+   [`Author`, `Date`, `Source`, and `Version`](#3271-system-managed-registration-metadata). The manifest
    accepts only `Description` and `Documentation` in `RegistrationInfo`.
 6. **Overriding the task compatibility level.** Windows deployment registers every task with
    [`TASK_COMPATIBILITY_V2_4`](https://learn.microsoft.com/windows/win32/api/taskschd/ne-taskschd-task_compatibility).
@@ -839,7 +839,7 @@ lets developers configure the following features that the manifest schema does n
 ## 4.2. Value Validation
 
 The XSD restricts individual values to the formats and ranges Task Scheduler accepts. The Packaging
-API enforces the remaining rules during [Semantic Validation](#semantic-validation).
+API enforces the remaining rules during [Semantic Validation](#43-semantic-validation).
 
 **Durations.** Every duration element uses one simple type derived from `xs:duration`. Task
 Scheduler rejects negative durations, year and month units, and fractional seconds, so the type
@@ -876,7 +876,7 @@ Because these durations have no year or month part, any two of them can always b
 | `DaysOfMonth/Day` | 1 to 31, or `Last` |
 | `Weeks/Week` | 1 to 4, or `Last` |
 | `RestartOnFailure/Count` | 1 to 65535 |
-| `Priority` | `xs:union` of `xs:integer` restricted to `2` through `10` inclusive and `xs:string` restricted to the [priority names](#priority-values) |
+| `Priority` | `xs:union` of `xs:integer` restricted to `2` through `10` inclusive and `xs:string` restricted to the [priority names](#32161-priority-values) |
 | `NetworkSettings/Id` | A GUID |
 | `<scheduled-task:Triggers>` | At most 48 triggers |
 | `StartBoundary` in `TimeTrigger` and `CalendarTrigger`; `StateChange` in `SessionStateChangeTrigger` | Required |
