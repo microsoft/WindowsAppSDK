@@ -12,10 +12,112 @@
 #endif
 
 #include <wil/resource.h>
+#include <memory>
 #include <string>
 #include <appmodel.h>
     namespace Microsoft::WindowsAppRuntime::Insights
     {
+    namespace details
+    {
+    // Loads Microsoft.WindowsAppRuntime.Insights.Resource.dll by full path from the directory of the module
+    // containing this code, a package in the process' package graph, or the application's directory.
+    // A bare-name LoadLibrary would also search the current directory and every PATH entry when the DLL isn't
+    // present (e.g. self-contained apps), and each unreachable network PATH entry stalls the loader for seconds.
+    // Returns null with GetLastError() == ERROR_MOD_NOT_FOUND if the DLL isn't in any of those locations.
+    inline wil::unique_hmodule LoadResourceModule()
+    {
+        DWORD lastError{ ERROR_MOD_NOT_FOUND };
+        {
+            const std::wstring c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
+
+            auto loadFromDirectory{ [&](std::wstring path) -> wil::unique_hmodule {
+                if (!path.empty() && (path.back() != L'\\'))
+                {
+                    path += L'\\';
+                }
+                path += c_resourceDllName;
+
+                const auto attributes{ ::GetFileAttributesW(path.c_str()) };
+                if ((attributes == INVALID_FILE_ATTRIBUTES) || WI_IsFlagSet(attributes, FILE_ATTRIBUTE_DIRECTORY))
+                {
+                    return {};
+                }
+                wil::unique_hmodule module{ ::LoadLibraryExW(path.c_str(), nullptr, 0) };
+                if (!module)
+                {
+                    lastError = ::GetLastError();
+                }
+                return module;
+            } };
+
+            auto loadFromModuleDirectory{ [&](HMODULE moduleToSearch) -> wil::unique_hmodule {
+                std::wstring modulePath(MAX_PATH, L'\0');
+                for (;;)
+                {
+                    const auto length{ ::GetModuleFileNameW(moduleToSearch, modulePath.data(), static_cast<DWORD>(modulePath.size())) };
+                    if (length == 0)
+                    {
+                        return {};
+                    }
+                    if (length < modulePath.size())
+                    {
+                        modulePath.resize(length);
+                        break;
+                    }
+                    modulePath.resize(modulePath.size() * 2);
+                }
+                const auto lastPathSeparator{ modulePath.find_last_of(L'\\') };
+                if (lastPathSeparator == std::wstring::npos)
+                {
+                    return {};
+                }
+                modulePath.resize(lastPathSeparator);
+                return loadFromDirectory(std::move(modulePath));
+            } };
+
+            HMODULE thisModule{};
+            if (::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                     reinterpret_cast<PCWSTR>(&LoadResourceModule), &thisModule))
+            {
+                if (auto module{ loadFromModuleDirectory(thisModule) })
+                {
+                    return module;
+                }
+            }
+
+            // PACKAGE_FILTER_DYNAMIC is required to include packages added via Dynamic Dependencies (e.g. the Bootstrapper).
+            const UINT32 c_filter{ PACKAGE_FILTER_HEAD | PACKAGE_FILTER_DIRECT | PACKAGE_FILTER_STATIC | PACKAGE_FILTER_DYNAMIC | PACKAGE_INFORMATION_BASIC };
+            UINT32 bufferLength{};
+            UINT32 count{};
+            if (::GetCurrentPackageInfo(c_filter, &bufferLength, nullptr, &count) == ERROR_INSUFFICIENT_BUFFER)
+            {
+                auto buffer{ std::make_unique<BYTE[]>(bufferLength) };
+                if (::GetCurrentPackageInfo(c_filter, &bufferLength, buffer.get(), &count) == ERROR_SUCCESS)
+                {
+                    const auto packageInfo{ reinterpret_cast<const PACKAGE_INFO*>(buffer.get()) };
+                    for (UINT32 index{}; index < count; ++index)
+                    {
+                        if (packageInfo[index].path)
+                        {
+                            if (auto module{ loadFromDirectory(packageInfo[index].path) })
+                            {
+                                return module;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (auto module{ loadFromModuleDirectory(nullptr) })
+            {
+                return module;
+            }
+        }
+        ::SetLastError(lastError);
+        return {};
+    }
+    }
+
     enum class TraceLoggingInformationFlags : std::uint32_t
     {
         None = 0,
@@ -107,9 +209,8 @@
 
         static wil::unique_hmodule LoadResourceModule()
         {
-            const PCWSTR c_resourceDllName{ L"Microsoft.WindowsAppRuntime.Insights.Resource.dll" };
-            wil::unique_hmodule resourceDllHandle(::LoadLibraryW(c_resourceDllName));
-            LOG_LAST_ERROR_IF_NULL_MSG(resourceDllHandle, "Unable to load resource dll. %ls", c_resourceDllName);
+            wil::unique_hmodule resourceDllHandle{ details::LoadResourceModule() };
+            LOG_LAST_ERROR_IF_NULL_MSG(resourceDllHandle, "Unable to load resource dll. %ls", L"Microsoft.WindowsAppRuntime.Insights.Resource.dll");
             return resourceDllHandle;
         }
     };
