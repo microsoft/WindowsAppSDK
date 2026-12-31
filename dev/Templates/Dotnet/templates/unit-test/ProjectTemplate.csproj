@@ -13,7 +13,7 @@
     <RuntimeIdentifier>$(_WinUITestRuntimeIdentifier)</RuntimeIdentifier>
     <PublishProfile>Properties\PublishProfiles\win-$([System.String]::Copy('$(Platform)').ToLowerInvariant()).pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
-    <WinUIDSKReferences>false</WinUIDSKReferences>
+    <WinUISDKReferences>false</WinUISDKReferences>
 <!--#if (unpackaged) -->
     <WindowsPackageType>None</WindowsPackageType>
     <EnableMsixTooling>false</EnableMsixTooling>
