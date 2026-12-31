@@ -4,7 +4,7 @@
 # Pack Transport Package Steps — Reusable steps for packaging Foundation NuGet.
 #
 # Downloads all Foundation + MRT build artifacts, stages files, determines version,
-# packs transport + component NuGet packages, signs, and publishes.
+# packs the component NuGet package, signs, and publishes.
 #
 # Used by:
 #   - WindowsAppSDK-PackTransportPackage-Stage.yml (per-component pipeline Pack stage)
@@ -124,24 +124,6 @@ steps:
       IsMonobuild: ${{ parameters.IsMonobuild }}
       InnerParams:
         IsOfficial: ${{ parameters.IsOfficial }}
-
-  - task: PowerShell@2
-    name: SetVersion
-    displayName: Update metapackage version
-    inputs:
-      targetType: 'inline'
-      ${{ if parameters.IsMonobuild }}:
-        script: |
-          $packageVersion = '$(WindowsAppSDKNugetPackageVersion)'
-          [xml]$publicNuspec = Get-Content -Path $(Build.SourcesDirectory)\WindowsAppSDK\build\NuSpecs\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec
-          $publicNuspec.package.metadata.version = $packageVersion
-          Set-Content -Value $publicNuspec.OuterXml $(Build.SourcesDirectory)\WindowsAppSDK\build\NuSpecs\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec
-      ${{ else }}:
-        script: |
-          $packageVersion = '$(WindowsAppSDKFormattedVersion)'
-          [xml]$publicNuspec = Get-Content -Path $(Build.SourcesDirectory)\build\NuSpecs\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec
-          $publicNuspec.package.metadata.version = $packageVersion
-          Set-Content -Value $publicNuspec.OuterXml $(Build.SourcesDirectory)\build\NuSpecs\Microsoft.WindowsAppSDK.Foundation.TransportPackage.nuspec
 
   - task: PowerShell@2
     name: PackNuget

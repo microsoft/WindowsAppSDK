@@ -17,7 +17,7 @@ $toolset = Get-ChildItem -Path (Join-Path $visualStudio 'MSBuild\Microsoft\VC\*\
     Sort-Object Name -Descending |
     Select-Object -First 1 -ExpandProperty Name
 if (-not $toolset) { throw 'No installed native C++ platform toolset was found.' }
-$bootstrap = [IO.File]::ReadAllText((Join-Path $root 'dev\WindowsAppRuntime_BootstrapDLL\MddBootstrap.cpp'))
+$bootstrap = [IO.File]::ReadAllText((Join-Path $root 'base\dev\WindowsAppRuntime_BootstrapDLL\MddBootstrap.cpp'))
 $publisherFunction = [regex]::Match($bootstrap, '(?ms)^static PCWSTR GetExpectedPublisherId\(\)\s*\{.*?^\}').Value
 $familyFunction = [regex]::Match($bootstrap, '(?ms)^std::wstring GetFrameworkPackageFamilyName\(\s*UINT32 majorMinorVersion,\s*PCWSTR versionTag\)\s*\{.*?^\}').Value
 if (-not $publisherFunction -or -not $familyFunction) { throw 'Cannot locate the runtime discovery functions.' }

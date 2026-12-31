@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <WindowsAppSDKBaseRuntime>true</WindowsAppSDKBaseRuntime>
+  </PropertyGroup>
+  <Import Project="WindowsAppRuntime_DLL.vcxproj" />
+  <Target Name="CppWinRTGetResolvedWinMD" BeforeTargets="GetResolvedWinMD" Returns="@(WinMDFullPath)">
+    <ItemGroup>
+      <WinMDFullPath Include="$(OutDir)Microsoft.Windows.ApplicationModel.DynamicDependency.winmd;$(OutDir)Microsoft.Windows.ApplicationModel.WindowsAppRuntime.winmd">
+        <TargetPath>%(Filename)%(Extension)</TargetPath>
+        <Primary>true</Primary>
+        <Implementation>$(TargetName)$(TargetExt)</Implementation>
+        <FileType>winmd</FileType>
+        <WinMDFile>true</WinMDFile>
+        <ProjectName>$(MSBuildProjectName)</ProjectName>
+        <ProjectType>$(ConfigurationType)</ProjectType>
+      </WinMDFullPath>
+    </ItemGroup>
+  </Target>
+</Project>

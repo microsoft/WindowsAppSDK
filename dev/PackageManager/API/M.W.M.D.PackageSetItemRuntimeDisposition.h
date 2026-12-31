@@ -8,8 +8,6 @@
 #include "MsixDynamicDependency.h"
 #include <winrt/Microsoft.Windows.ApplicationModel.DynamicDependency.h>
 
-#include "MddWin11.h"
-
 namespace winrt::Microsoft::Windows::Management::Deployment::implementation
 {
     struct PackageSetItemRuntimeDisposition : PackageSetItemRuntimeDispositionT<PackageSetItemRuntimeDisposition>
@@ -32,7 +30,7 @@ namespace winrt::Microsoft::Windows::Management::Deployment::implementation
             m_packageSetItemId(packageSetItemId),
             m_packageFullName(packageFullName),
             m_packageDependencyId(packageDependencyId),
-            m_packageDependencyContextId(MddCore::Win11::ToContextId(mddPackageDependencyContext))
+            m_packageDependencyContextId{ static_cast<uint64_t>(reinterpret_cast<INT_PTR>(mddPackageDependencyContext)) }
         {
         }
 

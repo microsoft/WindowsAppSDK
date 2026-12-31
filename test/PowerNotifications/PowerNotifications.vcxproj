@@ -73,7 +73,7 @@
     <ClCompile>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(RepoRoot)\test\inc;$(RepoRoot)\dev\WindowsAppRuntime_BootstrapDLL;$(RepoRoot)\dev\common</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(RepoRoot)\test\inc;$(RepoRoot)\base\dev\WindowsAppRuntime_BootstrapDLL;$(RepoRoot)\dev\common</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>%(PreprocessorDefinitions);POWERNOTIFICATIONS_EXPORTS;_WINDOWS;_USRDLL;</PreprocessorDefinitions>
     </ClCompile>
     <Link>

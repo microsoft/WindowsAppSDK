@@ -77,7 +77,7 @@ namespace PackageInspection
             ValidationTestCommon.InitializeLogging(options.LogFilePath);
 
             // Checking experimental attributes
-            string[] winmds = Directory.GetFiles(libDirectory, "*.winmd", SearchOption.AllDirectories);
+            string[] winmds = Directory.GetFiles(options.PackagePath + "\\metadata", "*.winmd", SearchOption.AllDirectories);
             bool found = false;
             foreach (string file in winmds)
             {

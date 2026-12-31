@@ -18,6 +18,20 @@ name: $(pipelineName)
 
 # https://aka.ms/obpipelines/triggers
 trigger: none
+pr:
+  branches:
+    include: [main, release/*]
+  paths:
+    include:
+      - base/**
+      - dev/**
+      - test/**
+      - build/**
+      - installer/**
+      - tools/**
+      - '**/*.sln'
+      - Directory.*
+      - NuGet.config
 
 parameters: # parameters are shown up in ADO UI in a build queue time
 - name: "BuildSampleApps"

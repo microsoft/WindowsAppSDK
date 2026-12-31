@@ -16,4 +16,7 @@
           <dependency id="Microsoft.WindowsAppSDK.InteractiveExperiences" version="0.0.0" />
         </dependencies>
      </metadata>
+     <files>
+       <file src="**" target="" exclude="**\*.pdb" />
+     </files>
 </package>

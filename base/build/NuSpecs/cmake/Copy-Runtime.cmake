@@ -1,0 +1,16 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+string(REPLACE "|" ";" FILES "${FILES}")
+file(MAKE_DIRECTORY "${DESTINATION}")
+set(_feature_support "${FILES}")
+list(REMOVE_ITEM _feature_support "${BASE_SUPPORT_RUNTIME}")
+list(FILTER _feature_support INCLUDE REGEX "/Microsoft.Internal.FrameworkUdk\\.dll$")
+foreach(_file IN LISTS FILES)
+    if(_file)
+        if(_feature_support AND _file STREQUAL BASE_SUPPORT_RUNTIME)
+            continue()
+        endif()
+        get_filename_component(_name "${_file}" NAME)
+        file(COPY_FILE "${_file}" "${DESTINATION}/${_name}" ONLY_IF_DIFFERENT)
+    endif()
+endforeach()
