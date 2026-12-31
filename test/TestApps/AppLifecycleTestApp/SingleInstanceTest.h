@@ -3,3 +3,4 @@
 #pragma once
 
 bool SingleInstanceTestSucceeded(const winrt::Microsoft::Windows::AppLifecycle::AppActivationArguments& args);
+bool AppNotificationRedirectTestSucceeded();
